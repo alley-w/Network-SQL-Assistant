@@ -48,6 +48,7 @@ class UITests(unittest.TestCase):
             app.button[0].click().run()
             self.assertEqual(len(app.button), 1)
         with patch("network_sql.ui.generate_sql", side_effect=ValueError("Model service returned HTTP 429")):
+            app.checkbox(key="fresh_answer").check().run()
             app.button[0].click().run()
             self.assertIn("429", app.warning[0].value)
             self.assertFalse(app.exception)
@@ -161,5 +162,21 @@ class OverviewTests(unittest.TestCase):
             self.assertTrue(any('does not establish downtime' in info.value for info in app.info))
 
 
-if __name__ == "__main__":
+class GenerationReuseTests(unittest.TestCase):
+    def test_repeat_generate_reuses_sql_and_fresh_opt_in_calls_model(self):
+        with patch('network_sql.ui.generate_sql', return_value='SELECT COUNT(*) FROM devices') as model:
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'ui.py')).run()
+            app.text_area[0].input('Count devices').run()
+            app.button[0].click().run()
+            app.button[0].click().run()
+            self.assertEqual(model.call_count, 1)
+            self.assertTrue(any('No new model request' in item.value for item in app.caption))
+            app.checkbox(key='fresh_answer').check().run()
+            app.button[0].click().run()
+            self.assertEqual(model.call_count, 2)
+            app.selectbox(key='dataset').select('SolarWinds Orion demo').run()
+            self.assertNotIn('generation_cache', app.session_state)
+
+
+if __name__ == '__main__':
     unittest.main()

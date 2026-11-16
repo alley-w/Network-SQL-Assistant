@@ -12,6 +12,7 @@ from network_sql.workspace import current_database, current_caption, dataset_opt
 from network_sql.dates import resolve_question
 from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
+from network_sql.generation_cache import get_or_generate
 
 
 def clear_answer():
@@ -21,6 +22,7 @@ def clear_answer():
 
 def change_dataset():
     clear_answer()
+    st.session_state.pop("generation_cache", None)
     for key in list(st.session_state):
         if key.startswith('overview_') or key in {'question_mode', 'demo_question'}:
             st.session_state.pop(key, None)
@@ -44,6 +46,9 @@ def ask_question():
     st.date_input("Reference date (UTC, optional)", value=None, key="reference_date", on_change=clear_answer,
                   help="Required for today, yesterday, or tomorrow. This sets the date those words refer to.")
     st.caption("Example: with reference date November 4, ‘yesterday’ means November 3 UTC.")
+    fresh = st.checkbox("Request a fresh model answer", value=False, key="fresh_answer",
+                        help="By default, identical requests reuse SQL from this browser session. A fresh request may incur provider charges.")
+    st.caption("Model generation may incur provider charges. Running SQL and downloading results do not call the model.")
     if st.button("Generate SQL", type="primary"):
         clear_answer()
         question = st.session_state.question.strip()
@@ -57,8 +62,9 @@ def ask_question():
                 with closing(sqlite3.connect(path)) as db:
                     messages = build_messages(db, question, reference)
                 with st.spinner("Generating SQL…"):
-                    sql = generate_sql(messages)
-                st.session_state.answer = {"question": question, "resolved_question": resolved, "sql": sql}
+                    cache = st.session_state.setdefault("generation_cache", {})
+                    sql, reused = get_or_generate(messages, cache, generate_sql, fresh=fresh)
+                st.session_state.answer = {"question": question, "resolved_question": resolved, "sql": sql, "reused": reused}
             except ValueError as error:
                 st.session_state.generation_error = str(error)
 
@@ -68,6 +74,8 @@ def ask_question():
     if answer is None:
         st.info("Start with a question about CPU, memory, devices, or sites.")
         return
+    if answer.get("reused"):
+        st.caption("Reused SQL from this session. No new model request was made.")
     st.subheader("Review SQL")
     st.write(answer["resolved_question"])
     if answer["sql"].strip() == "UNSUPPORTED":

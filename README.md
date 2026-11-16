@@ -448,3 +448,11 @@ Evaluation input sets are validated before generation. Reports publish atomicall
 so an interrupted write leaves the preceding report readable. The viewer checks
 that totals and pass counts agree with the actual results; corrupt or incomplete
 reports produce a readable warning rather than an apparent accuracy score.
+
+
+Identical model requests reuse up to ten SQL answers within the browser session.
+The cache key includes the question, resolved date context, queryable schema,
+metric meaning, model name, and provider URL. It does not contain API keys.
+Errors are not cached. Check **Request a fresh model answer** to deliberately
+request a new generation. Switching datasets clears cached answers. This cache
+is temporary and is not shared between users or persisted to disk.
