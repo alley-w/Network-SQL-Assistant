@@ -127,3 +127,20 @@ class OperationalQueryTests(unittest.TestCase):
         self.assertEqual(alert_summary(self.path,start='2026-11-06 00:00:00',end='2026-11-07 00:00:00')['triggers'],0)
         for start,end in [('bad','2026-11-05 00:00:00'),('2026-11-05 00:00:00','2026-11-04 00:00:00')]:
             with self.assertRaises(ValueError): alert_summary(self.path,start=start,end=end)
+
+    def test_alert_display_cap_preserves_full_counts_and_deterministic_latest_order(self):
+        import sqlite3
+        from network_sql.operations_reporting import alerts,alert_summary,alert_rankings
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DELETE FROM alert_occurrences')
+            db.executemany('INSERT INTO alert_occurrences VALUES (?,?,?,?,?,?)',[
+                (identity,1,101,'2026-11-07 23:00:00',None,None) for identity in range(1,151)])
+        history=alerts(self.path)
+        self.assertTrue(history['truncated'])
+        self.assertEqual(len(history['rows']),100)
+        self.assertEqual([row[0] for row in history['rows']],list(range(150,50,-1)))
+        summary=alert_summary(self.path)
+        self.assertEqual((summary['triggers'],summary['open_alerts'],summary['unacknowledged']),(150,150,150))
+        self.assertEqual(summary['acknowledged_count'],0)
+        self.assertIsNone(summary['mean_ack_minutes'])
+        self.assertEqual(alert_rankings(self.path)['rows'][0][2],150)
