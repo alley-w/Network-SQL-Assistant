@@ -23,7 +23,7 @@ def authorize(action, first, second, database, source):
     return sqlite3.SQLITE_DENY
 
 
-def execute_query(path, sql, *, max_rows=100, timeout_seconds=2.0):
+def execute_query(path, sql, *, parameters=(), max_rows=100, timeout_seconds=2.0):
     if not isinstance(sql, str) or not sql.strip() or len(sql) > 20000:
         raise ValueError("Expected SQL text between 1 and 20,000 characters.")
     if not 1 <= max_rows <= 100 or not 0 < timeout_seconds <= 2:
@@ -42,7 +42,7 @@ def execute_query(path, sql, *, max_rows=100, timeout_seconds=2.0):
         db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
         try:
             # execute(), unlike executescript(), rejects multiple statements.
-            cursor = db.execute(sql)
+            cursor = db.execute(sql, parameters)
             if cursor.description is None:
                 raise ValueError("Only result-producing read queries are allowed.")
             columns = [column[0] for column in cursor.description]

@@ -1,0 +1,63 @@
+"""Explore recorded monitoring values with explicit UTC filtering."""
+from datetime import datetime, timedelta
+
+import pandas as pd
+import streamlit as st
+
+from network_sql import reporting
+from network_sql.workspace import current_database, current_caption
+
+
+def overview():
+    path = current_database()
+    st.title('Monitoring overview')
+    st.write('Explore CPU and memory records by site, device, and UTC date.')
+    st.caption(current_caption())
+    inventory = reporting.inventory(path)
+    rows = [dict(zip(inventory['columns'], row)) for row in inventory['rows']]
+    if inventory['truncated']:
+        st.warning('Filter choices show the first 100 devices. The all-devices summary still includes the full dataset.')
+    sites = {row['site_id']: row['site'] for row in rows}
+    site = st.selectbox('Site', [None, *sites], format_func=lambda value: sites[value] if value is not None else 'All sites', key='overview_site')
+    devices = {row['id']: row['hostname'] for row in rows if site is None or row['site_id'] == site}
+    if st.session_state.get('overview_device') not in [None, *devices]:
+        st.session_state.overview_device = None
+    device = st.selectbox('Device', [None, *devices], format_func=lambda value: devices[value] if value is not None else 'All devices', key='overview_device')
+    bounds = reporting.summary(path, site_id=site, device_id=device)
+    if not bounds['records']:
+        st.info('No monitoring records are available for this selection.')
+        return
+    first = datetime.strptime(bounds['first_record'], '%Y-%m-%d %H:%M:%S').date()
+    last = datetime.strptime(bounds['last_record'], '%Y-%m-%d %H:%M:%S').date()
+    chosen = st.date_input('UTC date range (inclusive)', value=(first, last), key='overview_dates')
+    if len(chosen) != 2:
+        st.info('Choose both a start date and an end date.')
+        return
+    try:
+        start = chosen[0].strftime('%Y-%m-%d 00:00:00')
+        end = (chosen[1] + timedelta(days=1)).strftime('%Y-%m-%d 00:00:00')
+        threshold = st.slider('CPU threshold (%) — strictly above', 0, 100, 80, key='overview_threshold')
+        values = reporting.summary(path, site_id=site, device_id=device, start=start, end=end, threshold=threshold)
+        history = reporting.history(path, site_id=site, device_id=device, start=start, end=end)
+    except (ValueError, OverflowError) as error:
+        st.warning(str(error))
+        return
+    columns = st.columns(4)
+    columns[0].metric('Recorded values', values['records'])
+    columns[1].metric('Devices with records', values['devices'])
+    columns[2].metric('Mean recorded CPU', f"{values['mean_cpu']:.2f}%" if values['mean_cpu'] is not None else '—')
+    columns[3].metric(f'Records above {threshold}% CPU', values['high_cpu_records'])
+    st.caption('Means are unweighted across recorded rows. Threshold counts are records, not incidents or outage minutes.')
+    if not history['rows']:
+        st.info('No records match this date range. This does not establish downtime.')
+        return
+    if history['truncated']:
+        st.warning('Chart and table show the latest 100 records. Summary metrics above cover every matching record. Narrow the filters for a complete chart.')
+    data = pd.DataFrame(history['rows'], columns=history['columns'])
+    data['collected_at'] = pd.to_datetime(data['collected_at'], utc=True)
+    data = data.sort_values(['collected_at', 'hostname'])
+    metric = st.radio('Chart metric', ['CPU', 'Memory'], horizontal=True, key='overview_metric')
+    column = 'cpu_pct' if metric == 'CPU' else 'memory_pct'
+    st.line_chart(data, x='collected_at', y=column, color='hostname', y_label=f'{metric} (%)')
+    st.caption('Timestamps are UTC. Lines connect recorded values; they do not show what happened between observations.')
+    st.dataframe(data, hide_index=True)

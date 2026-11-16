@@ -19,6 +19,13 @@ def clear_answer():
         st.session_state.pop(key, None)
 
 
+def change_dataset():
+    clear_answer()
+    for key in list(st.session_state):
+        if key.startswith('overview_') or key in {'question_mode', 'demo_question'}:
+            st.session_state.pop(key, None)
+
+
 def ask_question():
     path = current_database()
     st.title("Ask a question")
@@ -99,12 +106,13 @@ def ask_question():
 
 def main():
     from network_sql.views import explore_data, evaluation_results
+    from network_sql.dashboard import overview
 
     st.set_page_config(page_title="Network SQL Assistant", page_icon="📡", layout="wide")
     with st.sidebar:
         options = dataset_options()
         default = options.index(selected_dataset()) if selected_dataset() in options else 0
-        st.selectbox("Dataset", options, index=default, key="dataset", on_change=clear_answer)
+        st.selectbox("Dataset", options, index=default, key="dataset", on_change=change_dataset)
     try:
         current_database()
     except (ValueError, sqlite3.Error) as error:
@@ -118,6 +126,7 @@ def main():
         st.header("Network SQL Assistant")
         st.caption(current_caption())
     page = st.navigation([
+        st.Page(overview, title="Monitoring overview", icon="📈", url_path="overview"),
         st.Page(ask_question, title="Ask a question", icon="💬", default=True),
         st.Page(explore_data, title="Explore data", icon="🗃️", url_path="data"),
         st.Page(evaluation_results, title="Evaluation results", icon="📊", url_path="evaluations"),

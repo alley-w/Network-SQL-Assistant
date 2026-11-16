@@ -136,5 +136,30 @@ class GuidedDemoTests(unittest.TestCase):
             self.assertFalse(app.exception)
 
 
+class OverviewTests(unittest.TestCase):
+    def test_orion_summary_filters_chart_and_empty_date_range(self):
+        from datetime import date
+        def page():
+            from network_sql.dashboard import overview
+            overview()
+        with patch('network_sql.llm.generate_sql', side_effect=AssertionError('No model calls')):
+            app = AppTest.from_function(page)
+            app.session_state.dataset = 'SolarWinds Orion demo'
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertEqual([m.value for m in app.metric], ['6', '3', '64.33%', '3'])
+            self.assertEqual(len(app.dataframe[0].value), 6)
+            app.selectbox(key='overview_site').select(1).run()
+            self.assertEqual(app.metric[0].value, '4')
+            app.selectbox(key='overview_device').select(101).run()
+            self.assertEqual(app.metric[0].value, '2')
+            app.radio[0].set_value('Memory').run()
+            self.assertFalse(app.exception)
+            app.date_input[0].set_value((date(2026,11,2),date(2026,11,2))).run()
+            self.assertEqual(app.metric[0].value, '0')
+            self.assertEqual(len(app.dataframe), 0)
+            self.assertTrue(any('does not establish downtime' in info.value for info in app.info))
+
+
 if __name__ == "__main__":
     unittest.main()

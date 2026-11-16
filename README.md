@@ -431,3 +431,14 @@ instantaneous-peak or duration interpretations. Metadata is excluded from the
 model's queryable schema and denied by the SQL executor. Older snapshots without
 metadata remain readable with aggregation marked unspecified; reimport a demo
 under a new filename to obtain the source label.
+
+
+### Monitoring overview
+
+The Monitoring overview page filters the selected dataset by site, device, and
+inclusive UTC calendar dates. It shows record counts, devices with records,
+unweighted mean CPU, and the number of records strictly above a configurable CPU
+threshold. CPU/memory charts and the table show the latest 100 records; summary
+metrics use every matching record. A visible warning identifies a truncated chart.
+Empty results do not establish downtime. Lines connect observations and do not
+reconstruct activity between them. Dashboard filters make no model calls.
