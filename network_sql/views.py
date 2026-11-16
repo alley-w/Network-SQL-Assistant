@@ -43,6 +43,7 @@ def evaluation_results():
     st.title("Evaluation results")
     st.write("Inspect saved reports, including generated SQL and questions that failed.")
     st.caption("Viewing reports makes no model requests. Baselines are historical runs on small synthetic datasets.")
+    st.caption("Saved reports describe the dataset used for that run. Changing the sidebar dataset does not rerun evaluation.")
     candidates = {
         "Development baseline": ROOT / "benchmarks" / "baseline.json",
         "Challenge baseline": ROOT / "benchmarks" / "challenge-baseline.json",

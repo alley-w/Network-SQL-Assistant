@@ -91,3 +91,6 @@ Demo answers remain in session state across reruns and downloads. Overview filte
 survive page navigation and are cleared when the dataset changes. CSV downloads
 escape formula-like text cells while retaining numeric values; overview exports
 contain only displayed records with explicit UTC timestamps.
+
+Saved evaluation reports retain the dataset from their recorded run. The sidebar
+dataset selector changes workspace queries; it does not rerun or rescore reports.
