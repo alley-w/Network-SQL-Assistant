@@ -475,3 +475,19 @@ They exercise the actual HTTP request format, status errors, invalid JSON, empty
 responses, and response-size limits without contacting an external provider.
 The client does not follow redirects, preventing credentials from being forwarded
 to a different endpoint. Provider errors are not automatically retried.
+
+
+### A fuller simulated Orion week
+
+Choose **SolarWinds Orion week demo** for charts spanning November 1–7, 2026 UTC.
+It contains 3 sites, 8 inventory devices, and 1,171 average records from 7 devices.
+One device has no exported history and another has a five-record gap. Neither
+absence is labeled an outage. A router has predictable CPU spikes; another has
+consistently high memory. These are illustrative authored patterns, not a model
+of production traffic. The tiny **SolarWinds Orion demo** remains separate for
+its verified guided questions.
+
+The longer demo is generated deterministically and imported through the same
+Orion adapter. It deliberately exercises the chart's 100-record display cap;
+summary statistics continue to cover all filtered records. Filter to a single
+device and UTC date to see a complete, smaller series.
