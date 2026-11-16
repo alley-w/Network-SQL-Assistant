@@ -107,6 +107,13 @@ def ask_question():
             st.warning("Showing the first 100 rows. Narrow the question for more focused results.")
 
 
+def render_view(view):
+    try:
+        view()
+    except (ValueError,sqlite3.Error,OSError) as error:
+        st.error(f"Could not analyze this snapshot: {error}")
+
+
 def main():
     from network_sql.views import explore_data, evaluation_results
     from network_sql.dashboard import overview
@@ -147,7 +154,7 @@ def main():
             st.Page(evaluation_results, title="Evaluation results", icon="📊", url_path="evaluations"),
         ],
     })
-    page.run()
+    render_view(page.run)
 
 
 if __name__ == "__main__":

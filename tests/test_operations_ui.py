@@ -57,3 +57,23 @@ class OperationsPageTests(unittest.TestCase):
             self.assertNotIn('demo_result',app.session_state)
             self.assertEqual(len(app.dataframe),0)
             model.assert_not_called()
+
+    def test_numeric_analysis_failure_is_shown_without_crashing_the_workspace(self):
+        import tempfile,sqlite3
+        from pathlib import Path
+        from contextlib import closing
+        from network_sql.operations_demo import create_snapshot
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'snapshot.db';create_snapshot(path)
+            with closing(sqlite3.connect(path)) as db,db:
+                db.execute('UPDATE network_metrics SET response_ms=1e308')
+            def page():
+                from network_sql.ui import render_view
+                from network_sql.operations_view import network_quality
+                render_view(network_quality)
+            app=AppTest.from_function(page)
+            app.session_state.dataset='Imported this session'
+            app.session_state.uploaded_snapshot=str(path)
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertIn('Could not analyze this snapshot',app.error[0].value)

@@ -27,3 +27,8 @@ class CSVExportTests(unittest.TestCase):
         self.assertEqual(column_labels(['id','id','id (2)','id']),['id','id (3)','id (2)','id (4)'])
         text=csv_text({'columns':['id','id'],'rows':[[1,2]]})
         self.assertEqual(list(csv.reader(io.StringIO(text))),[['id','id (2)'],['1','2']])
+
+
+    def test_dataframe_missing_values_export_as_empty_not_literal_nan(self):
+        result={'columns':['missing','dataframe_missing','text','zero'],'rows':[[None,float('nan'),'nan',0]]}
+        self.assertEqual(list(csv.reader(io.StringIO(csv_text(result))))[1],['','','nan','0'])

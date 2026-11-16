@@ -31,7 +31,9 @@ Orion exports ── adapter ── normalized snapshot ── read-only executo
 
 ## Data contract
 
-`sites` → `devices` → `device_metrics`. Device IDs and timestamps identify metric
+`sites` → `devices` → `device_metrics`. Optional operational tables add recorded
+response/loss values, alert definitions and occurrences, and an explicit snapshot
+anchor; see [operational semantics](operations.md). Device IDs and timestamps identify metric
 records. CPU and memory are percentages. A metric row is not an incident, outage,
 or interface-utilization observation.
 
@@ -42,7 +44,8 @@ containing vendor-specific field mappings.
 
 ## Generation and execution
 
-The model sees only the three application table definitions, metric meaning,
+The model sees only the available application table definitions (including optional
+alert/network tables), metric meaning,
 resolved question, and explicit UTC reference context. Generation and execution
 are separate user actions. Prompt instructions do not enforce database permissions.
 

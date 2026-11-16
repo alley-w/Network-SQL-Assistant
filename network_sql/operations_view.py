@@ -58,15 +58,16 @@ def alert_analysis():
             st.caption('Dates without a bar have no exported matching trigger record; this is not a guarantee of complete monitoring coverage.')
         if result['truncated']: st.warning('The table and investigation choices show the latest 100 matching occurrences. Summary metrics cover all matching occurrences.')
         st.subheader('Occurrence history')
-        st.dataframe(frame(result),hide_index=True)
+        st.dataframe(frame(result).rename(columns={'id':'Occurrence','hostname':'Device','alert':'Alert rule','severity':'Severity','triggered_at':'Triggered (UTC)','acknowledged_at':'Acknowledged (UTC)','cleared_at':'Cleared (UTC)','open_age_minutes':'Open age (min)'}),hide_index=True)
         st.download_button('Download displayed alerts',csv_text(result),'alert-occurrences-utc.csv','text/csv')
     with noise_tab:
         dimension=st.radio('Rank repeated activity by',['Alert rule','Device'],horizontal=True,key='ops_rank')
         ranks=queries.alert_rankings(path,'rule' if dimension=='Alert rule' else 'device',**options)
         st.caption('Counts respect the selected site, severity, and state. Short clearances are observed alert lifetimes, not proof of flapping or outage recovery.')
-        st.dataframe(frame(ranks),hide_index=True)
+        ranked_frame=frame(ranks).drop(columns=['id']).rename(columns={'name':dimension,'triggers':'Triggers','affected_devices':'Affected devices','open_occurrences':'Open','cleared_within_two_minutes':'Cleared ≤2 min'})
+        st.dataframe(ranked_frame,hide_index=True)
         if ranks['truncated']: st.warning('Showing the top 100 ranked groups; ordering is deterministic.')
-        st.download_button('Download displayed activity ranking',csv_text(ranks),'alert-activity-ranking.csv','text/csv')
+        st.download_button('Download displayed activity ranking',csv_text({'columns':list(ranked_frame.columns),'rows':ranked_frame.values.tolist()}),'alert-activity-ranking.csv','text/csv')
     with context_tab:
         if not queries.supports(path,'network_metrics'):
             st.info('No network-quality measurements were exported for this dataset.')
@@ -78,7 +79,7 @@ def alert_analysis():
             window=queries.alert_window(path,occurrence)
             st.caption('Window: two hours before through one hour after the trigger, inclusive. CPU/memory are joined only at identical timestamps. This view shows temporal association, not causation.')
             if window['rows']:
-                st.dataframe(frame(window),hide_index=True)
+                st.dataframe(frame(window).rename(columns={'collected_at':'Recorded (UTC)','response_ms':'Response (ms)','packet_loss_pct':'Loss (%)','cpu_pct':'CPU (%)','memory_pct':'Memory (%)'}),hide_index=True)
                 if window['truncated']: st.warning('Showing the first 100 records in this investigation window.')
             else:
                 st.info('No network-quality measurements were exported in this window. Do not infer recovery, downtime, or cause from their absence.')
@@ -136,8 +137,9 @@ def network_quality():
     connect=st.checkbox('Connect recorded points',value=False,key='quality_connect',help='Connecting lines are visual guides only; missing intervals remain unknown.')
     st.altair_chart(history_chart(data,column,metric,unit=unit,connect=connect),width='stretch')
     st.caption('UTC timestamps. Null response times remain missing values; lines are not evidence about unobserved intervals.')
-    st.dataframe(data,hide_index=True)
-    export=data.copy();export['collected_at']=export['collected_at'].dt.strftime('%Y-%m-%d %H:%M:%S')
+    labels={'collected_at':'Recorded (UTC)','hostname':'Device','response_ms':'Response (ms)','packet_loss_pct':'Loss (%)'}
+    st.dataframe(data.rename(columns=labels),hide_index=True)
+    export=data.copy();export['collected_at']=export['collected_at'].dt.strftime('%Y-%m-%d %H:%M:%S');export=export.rename(columns=labels)
     st.download_button('Download displayed network records',csv_text({'columns':list(export.columns),'rows':export.values.tolist()}),'network-quality-utc.csv','text/csv')
 
 
