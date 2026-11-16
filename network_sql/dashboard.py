@@ -75,15 +75,15 @@ def overview():
     st.caption('CSV contains only the displayed records; timestamps are UTC.')
 
 
-def history_chart(data, column, label):
+def history_chart(data, column, label, unit="%"):
     """Use a UTC scale and a literal UTC tooltip, independent of browser timezone."""
     chart_data = data.copy()
     chart_data['recorded_utc'] = chart_data['collected_at'].dt.strftime('%Y-%m-%d %H:%M:%S UTC')
     return alt.Chart(chart_data).mark_line(point=True).encode(
         x=alt.X('collected_at:T', title='Recorded at (UTC)', scale=alt.Scale(type='utc')),
-        y=alt.Y(f'{column}:Q', title=f'{label} (%)', scale=alt.Scale(domain=[0, 100])),
+        y=alt.Y(f'{column}:Q', title=f'{label} ({unit})', scale=alt.Scale(domain=[0, 100]) if unit=='%' else alt.Scale(domainMin=0)),
         color=alt.Color('hostname:N', title='Device'),
         tooltip=[alt.Tooltip('recorded_utc:N', title='Recorded at (UTC)'),
                  alt.Tooltip('hostname:N', title='Device'),
-                 alt.Tooltip(f'{column}:Q', title=f'{label} (%)')],
+                 alt.Tooltip(f'{column}:Q', title=f'{label} ({unit})')],
     ).properties(height=300)

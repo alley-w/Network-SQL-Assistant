@@ -38,3 +38,42 @@ class OperationalContractTests(unittest.TestCase):
                 with self.subTest(mutation=mutation),self.assertRaises(ValueError):
                     import_snapshot(source,target)
                 self.assertFalse(target.exists())
+
+
+class OperationalQueryTests(unittest.TestCase):
+    def setUp(self):
+        self.directory=tempfile.TemporaryDirectory();self.addCleanup(self.directory.cleanup)
+        self.path=Path(self.directory.name)/'operations.db';create_snapshot(self.path)
+
+    def test_alert_state_and_denominators(self):
+        from network_sql.operations_reporting import alert_summary,alerts,alert_window
+        values=alert_summary(self.path)
+        self.assertEqual((values['triggers'],values['open_alerts'],values['unacknowledged']),(12,3,2))
+        self.assertEqual(values['acknowledged_count'],6)
+        self.assertEqual(values['mean_ack_minutes'],7.83)
+        self.assertEqual(alert_summary(self.path,state='acknowledged_open')['triggers'],1)
+        self.assertEqual(alert_summary(self.path,severity='critical',state='open')['triggers'],3)
+        self.assertEqual(alert_summary(self.path,severity='info')['triggers'],0)
+        rows=alerts(self.path,state='open')['rows']
+        self.assertEqual({row[0]:row[-1] for row in rows},{11:30,10:3710,3:4920})
+        window=alert_window(self.path,3)
+        self.assertEqual(len(window['rows']),4)
+        self.assertEqual(window['rows'][0][:3],['2026-11-04 12:00:00',250,20])
+
+    def test_null_response_is_not_zero_and_filter_bounds(self):
+        from network_sql.operations_reporting import quality_summary,quality_history
+        values=quality_summary(self.path)
+        self.assertEqual(values['records'],1171)
+        self.assertEqual(values['response_records'],1169)
+        self.assertEqual((values['slow_records'],values['loss_records']),(3,4))
+        values=quality_summary(self.path,device_id=202,start='2026-11-03 22:00:00',end='2026-11-03 23:00:00')
+        self.assertEqual(values['records'],1)
+        self.assertIsNone(values['mean_response_ms'])
+        self.assertEqual(values['mean_loss_pct'],100)
+        self.assertTrue(quality_history(self.path)['truncated'])
+
+    def test_reference_questions_are_independently_verified(self):
+        from tools.verify_operations import verify
+        report=verify(Path(self.directory.name)/'report.json')
+        self.assertEqual((report['passed'],report['total']),(20,20))
+        self.assertEqual(report['unsupported_cases_not_tested'],4)

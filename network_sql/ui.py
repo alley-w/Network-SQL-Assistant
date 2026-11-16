@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from network_sql.workspace import current_database, current_caption, dataset_options, selected_dataset, ORION
+from network_sql.workspace import current_database, current_caption, dataset_options, selected_dataset, ORION, OPERATIONS
 from network_sql.dates import resolve_question
 from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
@@ -26,7 +26,7 @@ def change_dataset():
     st.session_state.pop("generation_cache", None)
     st.session_state.pop("demo_result", None)
     for key in list(st.session_state):
-        if key.startswith('overview_') or key in {'question_mode', 'demo_question'}:
+        if key.startswith(('overview_', 'ops_', 'quality_')) or key in {'question_mode', 'demo_question'}:
             st.session_state.pop(key, None)
 
 
@@ -36,11 +36,11 @@ def ask_question():
     st.write("Ask about network performance. Review the SQL, then explore the results.")
     st.caption(current_caption())
 
-    if selected_dataset() == ORION:
+    if selected_dataset() in {ORION,OPERATIONS}:
         mode = st.radio("Question mode", ["Guided offline demo", "Ask a model"], key="question_mode", on_change=clear_answer)
         if mode == "Guided offline demo":
             from network_sql.demo import guided_demo
-            guided_demo(path)
+            guided_demo(path,operational=selected_dataset()==OPERATIONS)
             return
 
     st.text_area("Monitoring question", key="question", on_change=clear_answer,
@@ -74,14 +74,14 @@ def ask_question():
         st.warning(st.session_state.generation_error)
     answer = st.session_state.get("answer")
     if answer is None:
-        st.info("Start with a question about CPU, memory, devices, or sites.")
+        st.info("Ask about the recorded tables: devices, metrics, and any imported alerts or network-quality records.")
         return
     if answer.get("reused"):
         st.caption("Reused SQL from this session. No new model request was made.")
     st.subheader("Review SQL")
     st.write(answer["resolved_question"])
     if answer["sql"].strip() == "UNSUPPORTED":
-        st.info("This question needs data or context that is not available. Try a question about the recorded CPU and memory samples.")
+        st.info("This question needs data or context that is not available. Try a question supported by the tables in Explore data.")
         return
     st.code(answer["sql"], language="sql")
     st.caption("Model-generated SQL can answer the wrong question. Review the tables, filters, and date range.")
@@ -111,6 +111,7 @@ def main():
     from network_sql.views import explore_data, evaluation_results
     from network_sql.dashboard import overview
     from network_sql.import_view import import_data
+    from network_sql.operations_view import alert_analysis, network_quality
 
     st.set_page_config(page_title="Network SQL Assistant", page_icon="📡", layout="wide")
     with st.sidebar:
@@ -124,7 +125,7 @@ def main():
         st.stop()
     # Retain question widgets when their page is temporarily absent.
     for key in list(st.session_state):
-        if key in {"question", "reference_date", "question_mode", "demo_question"} or key.startswith('overview_'):
+        if key in {"question", "reference_date", "question_mode", "demo_question"} or key.startswith(('overview_', 'ops_', 'quality_')):
             st.session_state[key] = st.session_state[key]
     with st.sidebar:
         st.header("Network SQL Assistant")
@@ -133,6 +134,10 @@ def main():
         "Workspace": [
             st.Page(overview, title="Monitoring overview", icon="📈", url_path="overview"),
             st.Page(ask_question, title="Ask a question", icon="💬", default=True),
+        ],
+        "Investigate": [
+            st.Page(alert_analysis,title="Alert analysis",icon="🚨",url_path="alerts"),
+            st.Page(network_quality,title="Response time and loss",icon="📡",url_path="network-quality"),
         ],
         "Data": [
             st.Page(explore_data, title="Explore data", icon="🗃️", url_path="data"),

@@ -10,23 +10,31 @@ from network_sql.exports import csv_text
 from network_sql.tables import column_labels
 
 
-def demo_cases():
-    return json.loads((Path(__file__).resolve().parent / 'fixtures' / 'orion_cases.json').read_text())
+def demo_cases(operational=False):
+    name='operations_cases.json' if operational else 'orion_cases.json'
+    return json.loads((Path(__file__).resolve().parent / 'fixtures' / name).read_text())
 
 
 def clear_demo_result():
     st.session_state.pop('demo_result', None)
 
 
-def guided_demo(path):
+def guided_demo(path,operational=False):
     st.info('Offline walkthrough · These examples use reviewed reference SQL. No model requests or API credentials are needed.')
-    st.caption('2 simulated sites · 3 devices · 6 recorded CPU/memory averages · November 1, 2026, 12:00–13:00 UTC')
-    cases = demo_cases()
+    if operational:
+        st.caption('Simulated alert occurrences and interval-average network measurements · Snapshot: November 8, 2026, 00:00 UTC')
+    else:
+        st.caption('2 simulated sites · 3 devices · 6 recorded CPU/memory averages · November 1, 2026, 12:00–13:00 UTC')
+    cases = demo_cases(operational)
     selected = st.selectbox('Example question', [case['question'] for case in cases], key='demo_question', on_change=clear_demo_result)
     case = next(case for case in cases if case['question'] == selected)
     if case.get('expected_status') == 'unsupported':
         st.warning('This question cannot be answered from these records alone.')
         explanations = {
+            'root_cause': 'Co-occurring alerts and measurements do not establish a root cause.',
+            'downtime': 'Sparse polls and alert clear times do not define exact outage intervals.',
+            'sla': 'This snapshot has neither a full monthly observation window nor explicit availability intervals.',
+            'notifications': 'Alert triggers are not delivered notifications; delivery logs are absent.',
             'bandwidth': 'Interface traffic and capacity are not in this snapshot.',
             'outages': 'CPU and memory records do not establish outage start or end times.',
             'instant_peak': 'Recorded interval averages cannot reveal the true instantaneous peak between records.',

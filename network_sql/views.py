@@ -49,6 +49,7 @@ def evaluation_results():
         "Challenge baseline": ROOT / "benchmarks" / "challenge-baseline.json",
         "Latest development run": Path("data/model-evaluation.json"),
         "Latest challenge run": Path("data/challenge-evaluation.json"),
+        "Operational reference checks": Path("data/operations-reference.json"),
         "Orion reference checks": Path("data/orion-reference.json"),
         "Orion model evaluation": Path("data/orion-model-evaluation.json"),
     }
