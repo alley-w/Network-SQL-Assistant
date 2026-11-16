@@ -20,12 +20,14 @@ def overview():
     if inventory['truncated']:
         st.warning('Filter choices show the first 100 devices. The all-devices summary still includes the full dataset.')
     sites = {row['site_id']: row['site'] for row in rows}
-    site = st.selectbox('Site', [None, *sites], format_func=lambda value: sites[value] if value is not None else 'All sites', key='overview_site')
-    devices = {row['id']: row['hostname'] for row in rows if site is None or row['site_id'] == site}
-    if st.session_state.get('overview_device') not in [None, *devices]:
-        st.session_state.overview_device = None
-    device = st.selectbox('Device', [None, *devices], format_func=lambda value: devices[value] if value is not None else 'All devices', key='overview_device')
-    bounds = reporting.summary(path, site_id=site, device_id=device)
+    if st.session_state.get('overview_site', 0) not in [0, *sites]:
+        st.session_state.overview_site = 0
+    site = st.selectbox('Site', [0, *sites], format_func=lambda value: sites[value] if value else 'All sites', key='overview_site')
+    devices = {row['id']: row['hostname'] for row in rows if not site or row['site_id'] == site}
+    if st.session_state.get('overview_device') not in [0, *devices]:
+        st.session_state.overview_device = 0
+    device = st.selectbox('Device', [0, *devices], format_func=lambda value: devices[value] if value else 'All devices', key='overview_device')
+    bounds = reporting.summary(path, site_id=site or None, device_id=device or None)
     if not bounds['records']:
         st.info('No monitoring records are available for this selection.')
         return
@@ -39,8 +41,8 @@ def overview():
         start = chosen[0].strftime('%Y-%m-%d 00:00:00')
         end = (chosen[1] + timedelta(days=1)).strftime('%Y-%m-%d 00:00:00')
         threshold = st.slider('CPU threshold (%) — strictly above', 0, 100, 80, key='overview_threshold')
-        values = reporting.summary(path, site_id=site, device_id=device, start=start, end=end, threshold=threshold)
-        history = reporting.history(path, site_id=site, device_id=device, start=start, end=end)
+        values = reporting.summary(path, site_id=site or None, device_id=device or None, start=start, end=end, threshold=threshold)
+        history = reporting.history(path, site_id=site or None, device_id=device or None, start=start, end=end)
     except (ValueError, OverflowError) as error:
         st.warning(str(error))
         return

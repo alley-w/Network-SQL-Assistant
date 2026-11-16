@@ -152,6 +152,8 @@ class OverviewTests(unittest.TestCase):
             app.run()
             self.assertFalse(app.exception)
             self.assertEqual([m.value for m in app.metric], ['6', '3', '64.33%', '3'])
+            self.assertEqual(app.selectbox(key='overview_site').value,0)
+            self.assertEqual(app.selectbox(key='overview_device').value,0)
             self.assertEqual(len(app.dataframe[0].value), 6)
             app.selectbox(key='overview_site').select(1).run()
             self.assertEqual(app.metric[0].value, '4')
