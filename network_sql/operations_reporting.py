@@ -14,7 +14,7 @@ def supports(path,*tables):
 def alert_filters(severity=None,state='all',site_id=None):
     clauses,parameters=[],[]
     if severity is not None:
-        if severity not in {'info','warning','critical'}:
+        if severity not in {'info','notice','warning','serious','critical'}:
             raise ValueError('Unknown alert severity.')
         clauses.append('r.severity=?');parameters.append(severity)
     states={'all':'1=1','open':'a.cleared_at IS NULL','unacknowledged':'a.cleared_at IS NULL AND a.acknowledged_at IS NULL',

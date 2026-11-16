@@ -26,3 +26,11 @@ class UploadTests(unittest.TestCase):
                 with self.subTest(kind=kind,size=sum(len(f) for f in files)), self.assertRaises(ValueError):
                     import_uploads(kind,files,directory=directory)
                 self.assertEqual(list(Path(directory).iterdir()),[])
+
+
+    def test_operational_bundle_import_runs_adapter_and_preserves_alerts(self):
+        from network_sql.operations_demo import export_bundle
+        with tempfile.TemporaryDirectory() as directory:
+            path,counts=import_uploads('orion_operations',[json.dumps(export_bundle()).encode()],directory=directory,simulated=True)
+            self.assertEqual(counts['alert_occurrences'],12)
+            self.assertEqual(execute_query(path,'SELECT COUNT(*) FROM alert_occurrences WHERE cleared_at IS NULL')['rows'],[[3]])

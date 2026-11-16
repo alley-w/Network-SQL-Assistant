@@ -28,7 +28,7 @@ def import_snapshot(source, destination, *, provenance=None):
     validate_extensions(payload)
     for table, columns in COLUMNS.items():
         rows = payload[table]
-        if not isinstance(rows, list) or not rows:
+        if not isinstance(rows, list) or (not rows and table != 'device_metrics'):
             raise ValueError(f'{table} must be a nonempty array.')
         for row in rows:
             if not isinstance(row, dict) or set(row) != columns:
@@ -38,7 +38,7 @@ def import_snapshot(source, destination, *, provenance=None):
                     if type(value) is not int or not 0 < value <= 9223372036854775807:
                         raise ValueError(f'{table}.{key} must be a positive integer.')
                 elif key in {'cpu_pct', 'memory_pct'}:
-                    if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 100:
+                    if type(value) not in (int, float) or not 0 <= value <= 100 or not math.isfinite(value):
                         raise ValueError(f'{table}.{key} must be a percentage between 0 and 100.')
                 elif not isinstance(value, str) or not value.strip() or len(value) > 200:
                     raise ValueError(f'{table}.{key} must be nonempty text of at most 200 characters.')

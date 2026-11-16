@@ -25,7 +25,7 @@ def import_data():
     st.title('Import monitoring data')
     st.write('Create a local snapshot from JSON exports, then explore it using the same read-only query controls.')
     st.caption('Importing makes no model requests. Files are processed by the local app and saved in its Docker data volume.')
-    kind = st.radio('Export format', ['Normalized snapshot', 'SolarWinds Orion responses'], key='upload_kind')
+    kind = st.radio('Export format', ['Normalized snapshot', 'SolarWinds Orion responses', 'SolarWinds operational bundle'], key='upload_kind')
     uploads = []
     simulated = False
     if kind == 'Normalized snapshot':
@@ -34,14 +34,22 @@ def import_data():
             st.json({'sites':[{'id':1,'name':'Example site'}],
                      'devices':[{'id':1,'hostname':'router-01','site_id':1,'device_type':'router'}],
                      'device_metrics':[{'device_id':1,'collected_at':'2026-11-01 12:00:00','cpu_pct':92,'memory_pct':43}]})
-    else:
+    elif kind == 'SolarWinds Orion responses':
         uploads.append(st.file_uploader('Orion nodes response JSON', type=['json'], key='upload_nodes'))
         uploads.append(st.file_uploader('Orion CPU/memory history response JSON', type=['json'], key='upload_history'))
         simulated = st.checkbox('These are simulated records', key='upload_simulated')
         st.info('Export Site and DeviceType as explicit inventory aliases. History needs NodeID, DateTime, AvgLoad, and AvgPercentMemoryUsed. DateTime requires an explicit timezone.')
+    else:
+        uploads.append(st.file_uploader('Operational Orion bundle JSON',type=['json'],key='upload_operations'))
+        simulated=st.checkbox('These are simulated records',key='upload_operations_simulated')
+        st.info('The bundle includes inventory, CPU/network history, alert definitions, node-scoped alert objects, lifecycle history, and an explicit snapshot timestamp. Only complete simple lifecycles are supported.')
+        with st.expander('Download an authored sample bundle'):
+            import json
+            from network_sql.operations_demo import export_bundle
+            st.download_button('Download simulated operational bundle',json.dumps(export_bundle(),indent=2),'orion-operations-simulated.json','application/json')
     st.caption('Each file: at most 20 MB. A new snapshot is created; existing files are never overwritten. Importing does not anonymize your data.')
     st.button('Import snapshot', type='primary', disabled=any(upload is None for upload in uploads),
-              on_click=import_files, args=('normalized' if kind == 'Normalized snapshot' else 'orion', uploads, simulated))
+              on_click=import_files, args=({'Normalized snapshot':'normalized','SolarWinds Orion responses':'orion','SolarWinds operational bundle':'orion_operations'}[kind], uploads, simulated))
     if 'import_error' in st.session_state:
         st.error(st.session_state.import_error)
     if 'import_success' in st.session_state:

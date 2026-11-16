@@ -33,7 +33,7 @@ def alert_analysis():
     as_of=execute_query(path,'SELECT snapshot_at FROM snapshot_context')['rows'][0][0]
     st.write(f'Alert state as of {as_of} UTC. This is a saved snapshot, not a live alarm feed.')
     site=site_selection(path,'ops_site')
-    severity=st.selectbox('Severity',['all','critical','warning','info'],key='ops_severity')
+    severity=st.selectbox('Severity',['all','critical','serious','warning','notice','info'],key='ops_severity')
     states={'All occurrences':'all','Open':'open','Open and unacknowledged':'unacknowledged','Acknowledged and open':'acknowledged_open','Cleared':'cleared'}
     state=st.selectbox('State',list(states),key='ops_state')
     options=dict(site_id=site,severity=None if severity=='all' else severity,state=states[state])

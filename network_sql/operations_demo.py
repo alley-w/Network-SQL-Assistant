@@ -6,7 +6,7 @@ from datetime import datetime,timedelta,timezone
 from pathlib import Path
 
 from network_sql.adapters.solarwinds import normalize
-from network_sql.import_snapshot import import_snapshot
+from network_sql.adapters.orion_operations import import_bundle
 from network_sql.week_demo import responses
 
 
@@ -51,11 +51,32 @@ def payload():
     return result
 
 
+
+def export_bundle():
+    """Produce an authored export in the documented adapter envelope."""
+    data=payload()
+    def iso(value): return value.replace(' ','T')+'Z'
+    nodes=[{'NodeID':d['id'],'Caption':d['hostname'],
+            'Site':next(s['name'] for s in data['sites'] if s['id']==d['site_id']),
+            'DeviceType':d['device_type']} for d in data['devices']]
+    objects=[{'AlertObjectID':1000+a['id'],'AlertID':a['alert_id'],'NodeID':a['device_id'],'EntityType':'Orion.Nodes'} for a in data['alert_occurrences']]
+    history=[]
+    for occurrence in data['alert_occurrences']:
+        for kind,key in [(0,'triggered_at'),(2,'acknowledged_at'),(1,'cleared_at')]:
+            if occurrence[key] is not None:
+                history.append({'AlertHistoryID':len(history)+1,'AlertActiveID':occurrence['id'],
+                                'AlertObjectID':1000+occurrence['id'],'EventType':kind,'TimeStamp':iso(occurrence[key])})
+    return {'snapshot_at':'2026-11-08T00:00:00Z','nodes':{'results':nodes},
+            'cpu_history':{'results':[{'NodeID':r['device_id'],'DateTime':iso(r['collected_at']),'AvgLoad':r['cpu_pct'],'AvgPercentMemoryUsed':r['memory_pct']} for r in data['device_metrics']]},
+            'network_history':{'results':[{'NodeID':r['device_id'],'DateTime':iso(r['collected_at']),'AvgResponseTime':r['response_ms'],'PercentLoss':r['packet_loss_pct']} for r in data['network_metrics']]},
+            'alert_configurations':{'results':[{'AlertID':r['id'],'Name':r['name'],'Severity':2 if r['severity']=='critical' else 1} for r in data['alert_definitions']]},
+            'alert_objects':{'results':objects},'alert_history':{'results':history}}
+
 def create_snapshot(destination):
     with tempfile.TemporaryDirectory() as directory:
         source=Path(directory)/'operations.json'
-        source.write_text(json.dumps(payload()))
-        return import_snapshot(source,destination,provenance={'source':'solarwinds_orion','simulated':True,'metric_kind':'interval_average'})
+        source.write_text(json.dumps(export_bundle()))
+        return import_bundle(source,destination,simulated=True)
 
 
 def main():

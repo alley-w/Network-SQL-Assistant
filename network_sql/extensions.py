@@ -15,7 +15,7 @@ DDL = {
         response_ms REAL CHECK(response_ms >= 0), packet_loss_pct REAL NOT NULL CHECK(packet_loss_pct BETWEEN 0 AND 100),
         PRIMARY KEY(device_id,collected_at))''',
     'alert_definitions': '''CREATE TABLE alert_definitions (id INTEGER PRIMARY KEY, name TEXT NOT NULL,
-        severity TEXT NOT NULL CHECK(severity IN ('info','warning','critical')))''',
+        severity TEXT NOT NULL CHECK(severity IN ('info','notice','warning','serious','critical')))''',
     'alert_occurrences': '''CREATE TABLE alert_occurrences (
         id INTEGER PRIMARY KEY, alert_id INTEGER NOT NULL REFERENCES alert_definitions(id),
         device_id INTEGER NOT NULL REFERENCES devices(id), triggered_at TEXT NOT NULL,
@@ -64,10 +64,10 @@ def validate_extensions(payload):
                 elif key in {'response_ms','packet_loss_pct'}:
                     if value is None and key=='response_ms':
                         continue
-                    if type(value) not in (int,float) or not math.isfinite(value) or value<0 or (key=='packet_loss_pct' and value>100):
+                    if type(value) not in (int,float) or value<0 or (type(value) is int and value>9223372036854775807) or not math.isfinite(value) or (key=='packet_loss_pct' and value>100):
                         raise ValueError(f'Invalid {table}.{key}; use nonnegative finite measurements, with loss at most 100%.')
-                elif key=='severity' and (not isinstance(value,str) or value not in {'info','warning','critical'}):
-                    raise ValueError('Alert severity must be info, warning, or critical.')
+                elif key=='severity' and (not isinstance(value,str) or value not in {'info','notice','warning','serious','critical'}):
+                    raise ValueError('Alert severity must be info, notice, warning, serious, or critical.')
                 elif key=='name' and (not isinstance(value,str) or not value.strip() or len(value)>200):
                     raise ValueError('Alert names must be nonempty text of at most 200 characters.')
             if table=='network_metrics' and row['packet_loss_pct']==100 and row['response_ms'] is not None:
