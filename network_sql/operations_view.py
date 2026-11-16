@@ -36,7 +36,19 @@ def alert_analysis():
     severity=st.selectbox('Severity',['all','critical','serious','warning','notice','info'],key='ops_severity')
     states={'All occurrences':'all','Open':'open','Open and unacknowledged':'unacknowledged','Acknowledged and open':'acknowledged_open','Cleared':'cleared'}
     state=st.selectbox('State',list(states),key='ops_state')
-    options=dict(site_id=site,severity=None if severity=='all' else severity,state=states[state])
+    limits=execute_query(path,'SELECT MIN(triggered_at),MAX(triggered_at) FROM alert_occurrences')['rows'][0]
+    date_options={}
+    if limits[0] is not None:
+        first,last=(datetime.strptime(value,'%Y-%m-%d %H:%M:%S').date() for value in limits)
+        dates=st.date_input('Trigger UTC date range (inclusive)',value=(first,last),key='ops_dates')
+        if len(dates)!=2:
+            st.info('Choose both trigger dates.');return
+        try:
+            date_options=dict(start=dates[0].strftime('%Y-%m-%d 00:00:00'),end=(dates[1]+timedelta(days=1)).strftime('%Y-%m-%d 00:00:00'))
+        except OverflowError:
+            st.warning('Choose an end date before December 31, 9999.');return
+    st.caption('The date range selects occurrences by trigger time. Their lifecycle state remains as of the snapshot timestamp.')
+    options=dict(site_id=site,severity=None if severity=='all' else severity,state=states[state],**date_options)
     summary=queries.alert_summary(path,**options)
     a,b=st.columns(2);c,d=st.columns(2)
     a.metric('Trigger occurrences',summary['triggers'])
@@ -55,6 +67,7 @@ def alert_analysis():
         if trends['rows']:
             st.subheader('Triggers by UTC date')
             st.altair_chart(trigger_chart(frame(trends)),width='stretch')
+            if trends['truncated']: st.warning('The chart shows the first 100 matching UTC dates. Summary metrics cover the full selected range.')
             st.caption('Dates without a bar have no exported matching trigger record; this is not a guarantee of complete monitoring coverage.')
         if result['truncated']: st.warning('The table and investigation choices show the latest 100 matching occurrences. Summary metrics cover all matching occurrences.')
         st.subheader('Occurrence history')

@@ -114,3 +114,16 @@ class OperationalQueryTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db,db:
             db.execute('UPDATE alert_occurrences SET id=id+10000')
         self.assertEqual(execute_query(self.path,case['sql'])['rows'],case['expected_rows'])
+
+    def test_trigger_date_range_applies_to_all_alert_views_and_keeps_snapshot_state(self):
+        from network_sql.operations_reporting import alert_summary,alerts,alert_trends,alert_rankings
+        options=dict(start='2026-11-04 00:00:00',end='2026-11-05 00:00:00')
+        summary=alert_summary(self.path,**options)
+        self.assertEqual(summary['triggers'],3)
+        self.assertEqual(summary['open_alerts'],1)
+        self.assertEqual(len(alerts(self.path,**options)['rows']),3)
+        self.assertEqual(alert_trends(self.path,**options)['rows'],[['2026-11-04',3]])
+        self.assertEqual(sum(row[2] for row in alert_rankings(self.path,**options)['rows']),3)
+        self.assertEqual(alert_summary(self.path,start='2026-11-06 00:00:00',end='2026-11-07 00:00:00')['triggers'],0)
+        for start,end in [('bad','2026-11-05 00:00:00'),('2026-11-05 00:00:00','2026-11-04 00:00:00')]:
+            with self.assertRaises(ValueError): alert_summary(self.path,start=start,end=end)

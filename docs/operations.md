@@ -6,7 +6,7 @@ Select **SolarWinds operations demo** in the sidebar. It is authored simulated
 data, prepared locally through the Orion bundle adapter. No credentials or model
 calls are required for the investigation pages or guided questions.
 
-- **Alert analysis:** filter by site, severity, and lifecycle state. Review trigger
+- **Alert analysis:** filter by site, severity, lifecycle state, and inclusive UTC trigger dates. Review trigger
   counts, open occurrences, unacknowledged open occurrences, and observed
   acknowledgment delay. Tabs separate history, repeated activity, and measurements
   around a selected trigger.
@@ -38,7 +38,9 @@ All open ages use `snapshot_context.snapshot_at`, never the computer's clock.
 Acknowledgment means exclude unacknowledged occurrences. Open ages and clearance
 durations describe alerts, not outage durations. Short clearances and repeated
 triggers can motivate investigation; they do not prove flapping or a root cause.
-The UI's filters apply to all summary and ranking queries.
+The UI's filters apply to all summary and ranking queries. Date filters select
+occurrences by trigger time; their lifecycle state still reflects the snapshot
+anchor, rather than reconstructing their state on the selected dates.
 
 Network values are recorded interval averages. `response_ms` is milliseconds and
 may be null. Null is unknown, not zero latency, and is excluded from response

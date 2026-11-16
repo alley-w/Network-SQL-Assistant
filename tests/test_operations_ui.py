@@ -77,3 +77,17 @@ class OperationsPageTests(unittest.TestCase):
             app.run()
             self.assertFalse(app.exception)
             self.assertIn('Could not analyze this snapshot',app.error[0].value)
+
+    def test_trigger_date_filter_and_empty_day(self):
+        from datetime import date
+        def page():
+            from network_sql.operations_view import alert_analysis
+            alert_analysis()
+        app=AppTest.from_function(page);app.session_state.dataset='SolarWinds operations demo';app.run()
+        app.date_input(key='ops_dates').set_value((date(2026,11,4),date(2026,11,4))).run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric[:3]],['3','1','0'])
+        app.date_input(key='ops_dates').set_value((date(2026,11,6),date(2026,11,6))).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.metric[0].value,'0')
+        self.assertTrue(any('No alert occurrences match' in item.value for item in app.info))

@@ -11,7 +11,7 @@ def supports(path,*tables):
     return set(tables)<=present
 
 
-def alert_filters(severity=None,state='all',site_id=None):
+def alert_filters(severity=None,state='all',site_id=None,start=None,end=None):
     clauses,parameters=[],[]
     if severity is not None:
         if severity not in {'info','notice','warning','serious','critical'}:
@@ -25,6 +25,10 @@ def alert_filters(severity=None,state='all',site_id=None):
     if site_id is not None:
         if type(site_id) is not int or site_id<=0: raise ValueError('Invalid site identifier.')
         clauses.append('d.site_id=?');parameters.append(site_id)
+    date_where,date_parameters=filters(start=start,end=end)
+    if date_where:
+        clauses.append(date_where.removeprefix(' WHERE ').replace('m.collected_at','a.triggered_at'))
+        parameters.extend(date_parameters)
     return ' WHERE '+' AND '.join(clauses),parameters
 
 
