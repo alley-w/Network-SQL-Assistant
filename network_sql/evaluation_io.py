@@ -1,5 +1,6 @@
 """Validate evaluation inputs and publish reports atomically."""
 import json
+from datetime import date
 import math
 import os
 import tempfile
@@ -23,12 +24,24 @@ def validate_cases(cases):
             raise ValueError(f'Case {identity} needs a nonempty question.')
         if not isinstance(case.get('expected_status', 'rows'), str) or case.get('expected_status', 'rows') not in {'rows', 'unsupported'}:
             raise ValueError(f'Case {identity} has an unsupported expected_status.')
+        rows = []
         if case.get('expected_status') != 'unsupported':
             rows = case.get('expected_rows')
             if not isinstance(rows, list) or not all(isinstance(row, list) for row in rows):
                 raise ValueError(f'Case {identity} needs expected_rows as an array of arrays.')
             if rows and any(len(row) != len(rows[0]) for row in rows):
                 raise ValueError(f'Case {identity} has inconsistent result column counts.')
+        anchor = case.get('reference_date')
+        if anchor is not None:
+            try:
+                if not isinstance(anchor, str) or date.fromisoformat(anchor).isoformat() != anchor:
+                    raise ValueError
+            except ValueError:
+                raise ValueError(f'Case {identity} needs a valid YYYY-MM-DD reference date.') from None
+        for row in rows:
+            for value in row:
+                if not isinstance(value, (str, int, float, bool, type(None))) or (type(value) is float and not math.isfinite(value)):
+                    raise ValueError(f'Case {identity} has an unsupported expected cell value.')
         if 'sql' in case and (not isinstance(case['sql'], str) or not case['sql'].strip()):
             raise ValueError(f'Case {identity} needs nonempty SQL text.')
     return cases
@@ -45,8 +58,9 @@ def validate_report(report):
             raise ValueError('Report contains an invalid result status.')
         if not isinstance(result.get('question'), str):
             raise ValueError('Report question must be text.')
-        if 'generated_sql' in result and not isinstance(result['generated_sql'], str):
-            raise ValueError('Report SQL must be text.')
+        for key in ('generated_sql', 'reference_sql'):
+            if key in result and not isinstance(result[key], str):
+                raise ValueError('Report SQL must be text.')
     if passed != sum(row['status'] == 'pass' for row in report['results']):
         raise ValueError('Report pass count does not match its results.')
     if 'accuracy' in report:

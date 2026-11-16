@@ -69,6 +69,8 @@ def evaluation_results():
     st.metric("Questions passed", f"{passed}/{total}")
     model = report.get("model") or "No model used"
     st.caption(f"Model: {model} · Recorded: {report.get('created_at', 'unspecified')}")
+    if report.get('evaluation_mode') == 'reference_sql':
+        st.caption(f"Not tested: {report.get('unsupported_cases_not_tested', 0)} unsupported questions; {report.get('reference_cases_missing_sql', 0)} questions without reference SQL.")
     st.info(report.get("scope", "Results on a small synthetic dataset; not a production accuracy estimate."))
     failures_only = st.checkbox("Show failed questions only")
     visible = [r for r in results if not failures_only or r.get("status") != "pass"]
@@ -76,6 +78,8 @@ def evaluation_results():
         st.success("No failed questions in this report.")
     for result in visible:
         with st.expander(f"{result.get('status', 'unknown').upper()} · {result.get('question', result.get('id', 'Question'))}"):
-            if result.get("generated_sql"):
-                st.code(result["generated_sql"], language="sql")
-            st.json({key: value for key, value in result.items() if key != "generated_sql"})
+            sql = result.get("generated_sql") or result.get("reference_sql")
+            if sql:
+                st.caption("Supplied reference SQL" if 'reference_sql' in result else "Model-generated SQL")
+                st.code(sql, language="sql")
+            st.json({key: value for key, value in result.items() if key not in {"generated_sql", "reference_sql"}})

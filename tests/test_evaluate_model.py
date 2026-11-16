@@ -56,3 +56,21 @@ class EvaluationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReferencePipelineTests(unittest.TestCase):
+    def test_reference_sql_does_not_apply_model_date_clarification_or_shift_cases(self):
+        from unittest.mock import patch
+        from network_sql.evaluate_model import evaluate_reference_cases
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'demo.db'
+            seed(path)
+            cases = [
+                {'id':'relative','question':'CPU yesterday?', 'sql':'SELECT 11','expected_rows':[[11]]},
+                {'id':'next','question':'Count devices','sql':'SELECT COUNT(*) FROM devices','expected_rows':[[6]]},
+            ]
+            with patch('network_sql.evaluate_model.build_messages', side_effect=AssertionError('Reference SQL does not use prompts')), patch('network_sql.evaluate_model.generate_sql', side_effect=AssertionError('No model')):
+                report = evaluate_reference_cases(path,cases)
+            self.assertEqual(report['passed'],2)
+            self.assertEqual([row['actual_rows'] for row in report['results']],[[[11]],[[6]]])
+            self.assertTrue(all('generated_sql' not in row for row in report['results']))

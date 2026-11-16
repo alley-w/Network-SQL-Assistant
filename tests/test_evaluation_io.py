@@ -14,7 +14,7 @@ class EvaluationIOTests(unittest.TestCase):
 
     def test_invalid_cases_fail_before_generation(self):
         from network_sql.evaluate_model import evaluate_cases
-        for cases in [None, [], [None], [{'id':'x'}], [{'id':'x','question':'Q','expected_rows':'bad'}], [{'id':'x','question':'Q','expected_status':'invented'}], [{'id':'x','question':'Q','expected_rows':[[1],[1,2]]}], [{'id':'x','question':'Q','expected_rows':[]}, {'id':'x','question':'Q','expected_rows':[]}]]:
+        for cases in [None, [], [None], [{'id':'x'}], [{'id':'x','question':'Q','expected_rows':'bad'}], [{'id':'x','question':'Q','expected_status':'invented'}], [{'id':'x','question':'Q','expected_rows':[[1],[1,2]]}], [{'id':'x','question':'Q','reference_date':'2026-02-30','expected_rows':[]}], [{'id':'x','question':'Q','expected_rows':[[{'invalid':'cell'}]]}], [{'id':'x','question':'Q','expected_status':[]}], [{'id':'x','question':'Q','expected_rows':[]}, {'id':'x','question':'Q','expected_rows':[]}]]:
             with self.subTest(cases=cases), patch('network_sql.evaluate_model.generate_sql') as model:
                 with self.assertRaises(ValueError):
                     evaluate_cases('missing.db', cases)
