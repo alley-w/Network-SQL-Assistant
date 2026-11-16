@@ -60,6 +60,15 @@ to use the original synthetic SQL lab by default.
 
 ## Offline reference checks
 
+A one-command check creates a temporary demo, verifies the adapter and supplied
+SQL, and saves the viewer report:
+
+```sh
+docker compose run --build --rm lab python -m tools.verify_orion
+```
+
+To check a particular imported snapshot instead:
+
 ```sh
 docker compose run --rm lab python evaluate_model.py --database data/orion-example.db --cases network_sql/fixtures/orion_cases.json --reference-only --report data/orion-reference.json
 ```

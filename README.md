@@ -75,6 +75,7 @@ They do not anonymize source data.
 ```sh
 docker compose run --build --rm lab python -m unittest discover -v
 docker compose run --rm lab python evaluate.py
+docker compose run --rm lab python -m tools.verify_orion
 docker compose run --rm lab python generate.py --preview "How many devices are monitored?"
 ```
 

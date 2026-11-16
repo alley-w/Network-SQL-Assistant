@@ -20,3 +20,7 @@ jobs:
         run: docker run --rm network-sql-assistant:test python evaluate.py
       - name: Verify prompt preview without credentials
         run: docker run --rm network-sql-assistant:test python generate.py --preview "How many devices are monitored?"
+      - name: Verify offline Orion adapter and reference answers
+        run: docker run --rm network-sql-assistant:test python -m tools.verify_orion --report /tmp/orion-reference.json
+      - name: Check concurrent reads and report publishing
+        run: docker run --rm network-sql-assistant:test python -m tools.soak --duration 5 --report /tmp/soak.json
