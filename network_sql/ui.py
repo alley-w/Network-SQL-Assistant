@@ -134,13 +134,19 @@ def main():
     with st.sidebar:
         st.header("Network SQL Assistant")
         st.caption(current_caption())
-    page = st.navigation([
-        st.Page(overview, title="Monitoring overview", icon="📈", url_path="overview"),
-        st.Page(ask_question, title="Ask a question", icon="💬", default=True),
-        st.Page(explore_data, title="Explore data", icon="🗃️", url_path="data"),
-        st.Page(import_data, title="Import data", icon="📥", url_path="import"),
-        st.Page(evaluation_results, title="Evaluation results", icon="📊", url_path="evaluations"),
-    ])
+    page = st.navigation({
+        "Workspace": [
+            st.Page(overview, title="Monitoring overview", icon="📈", url_path="overview"),
+            st.Page(ask_question, title="Ask a question", icon="💬", default=True),
+        ],
+        "Data": [
+            st.Page(explore_data, title="Explore data", icon="🗃️", url_path="data"),
+            st.Page(import_data, title="Import data", icon="📥", url_path="import"),
+        ],
+        "Quality": [
+            st.Page(evaluation_results, title="Evaluation results", icon="📊", url_path="evaluations"),
+        ],
+    })
     page.run()
 
 
