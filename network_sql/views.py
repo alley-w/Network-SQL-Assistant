@@ -10,6 +10,7 @@ import streamlit as st
 from network_sql.executor import execute_query
 from network_sql.workspace import current_database, current_caption
 from network_sql.evaluation_io import load_report
+from network_sql.source import read_only_connection, application_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,9 +34,8 @@ def explore_data():
     st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
     st.caption("Preview: up to 20 rows, ordered by identifier or timestamp.")
     with st.expander("Database schema"):
-        with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
-            schema = "\n\n".join(row[0] + ";" for row in db.execute(
-                "SELECT sql FROM sqlite_master WHERE type='table' ORDER BY name"))
+        with closing(read_only_connection(path)) as db:
+            schema = application_schema(db)
         st.code(schema, language="sql")
 
 

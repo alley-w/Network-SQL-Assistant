@@ -1,14 +1,15 @@
 """Interactive read-only SQL lab."""
 import sqlite3
+from contextlib import closing
 from pathlib import Path
-from network_sql.source import database_path, dataset_caption
+from network_sql.source import database_path, dataset_caption, read_only_connection
 
 def main():
     path = database_path()
     print("Network SQL lab | " + dataset_caption())
     print("Type a SQL statement;")
     print("finish it with a semicolon. Type 'quit' to exit. See exercises.sql.")
-    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+    with closing(read_only_connection(path)) as db:
         db.execute("PRAGMA query_only = ON")
         statement = ""
         while True:

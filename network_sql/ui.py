@@ -13,6 +13,7 @@ from network_sql.executor import execute_query
 from network_sql.generation_cache import get_or_generate
 from network_sql.exports import csv_text
 from network_sql.tables import column_labels
+from network_sql.source import read_only_connection
 
 
 def clear_answer():
@@ -60,7 +61,7 @@ def ask_question():
         else:
             try:
                 resolved = resolve_question(question, reference)
-                with closing(sqlite3.connect(path)) as db:
+                with closing(read_only_connection(path)) as db:
                     messages = build_messages(db, question, reference)
                 with st.spinner("Generating SQL…"):
                     cache = st.session_state.setdefault("generation_cache", {})

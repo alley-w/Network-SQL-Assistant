@@ -13,8 +13,18 @@ COLUMNS = {
 }
 
 
+def read_only_connection(path):
+    return sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)
+
+
+def application_schema(db):
+    tables = sorted(COLUMNS)
+    rows = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name IN (?, ?, ?) ORDER BY name", tables)
+    return "\n\n".join(row[0] + ';' for row in rows)
+
+
 def validate_schema(path):
-    with closing(sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)) as db:
+    with closing(read_only_connection(path)) as db:
         for table, columns in COLUMNS.items():
             kind = db.execute('SELECT type FROM sqlite_master WHERE name=?', (table,)).fetchone()
             actual = {row[1] for row in db.execute(f'PRAGMA table_info({table})')}
@@ -42,7 +52,7 @@ def dataset_caption():
 
 def describe_dataset(path):
     from network_sql.metadata import read_metadata
-    with closing(sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)) as db:
+    with closing(read_only_connection(path)) as db:
         metadata = read_metadata(db)
     source = 'SolarWinds Orion' if metadata['source'] == 'solarwinds_orion' else 'Imported snapshot'
     label = 'Simulated ' if metadata['simulated'] else ''

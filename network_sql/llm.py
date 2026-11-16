@@ -7,14 +7,12 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from network_sql.dates import resolve_question
 from network_sql.metadata import read_metadata, METRIC_NOTES
+from network_sql.source import application_schema
 
 
 def build_messages(db, question, reference_date=None):
     question = resolve_question(question, reference_date)
-    schema = "\n".join(row[0] + ";" for row in db.execute(
-        "SELECT sql FROM sqlite_master WHERE type = 'table' "
-        "AND name IN ('sites', 'devices', 'device_metrics') ORDER BY name"
-    ))
+    schema = application_schema(db)
     metric_note = METRIC_NOTES[read_metadata(db)["metric_kind"]]
     return [
         {"role": "system", "content": (

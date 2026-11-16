@@ -2,9 +2,10 @@
 import argparse
 import json
 import sqlite3
+from contextlib import closing
 import sys
 from pathlib import Path
-from network_sql.source import database_path, dataset_caption
+from network_sql.source import database_path, dataset_caption, read_only_connection
 from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
 
@@ -19,7 +20,7 @@ def main():
         parser.error("question must not be empty")
     path = database_path()
     try:
-        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+        with closing(read_only_connection(path)) as db:
             messages = build_messages(db, args.question, args.reference_date)
     except ValueError as error:
         print(f"Question needs clarification: {error}", file=sys.stderr)
