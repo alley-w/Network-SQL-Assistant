@@ -3,7 +3,7 @@ import json
 import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from network_sql.dates import resolve_question
 from network_sql.metadata import read_metadata, METRIC_NOTES
@@ -32,6 +32,13 @@ def build_messages(db, question, reference_date=None):
     ]
 
 
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        # API credentials must stay at the configured endpoint.
+        return None
+
+
 def generate_sql(messages):
     base = os.environ.get("LLM_BASE_URL", "").rstrip("/")
     model = os.environ.get("LLM_MODEL", "").strip()
@@ -49,10 +56,17 @@ def generate_sql(messages):
     request = Request(base + "/chat/completions", headers=headers,
                       data=json.dumps({"model": model, "messages": messages}).encode())
     try:
-        with urlopen(request, timeout=90) as response:
-            payload = json.load(response)
+        with build_opener(NoRedirect).open(request, timeout=90) as response:
+            body = response.read(1_000_001)
+            if len(body) > 1_000_000:
+                raise ValueError("Model response exceeded the 1 MB limit.")
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeError):
+                raise ValueError("Model service returned invalid JSON.") from None
     except HTTPError as error:
         # Provider bodies may echo input/configuration; keep errors concise.
+        error.close()
         raise ValueError(f"Model service returned HTTP {error.code}. Check URL, model, credentials, and quota.") from None
     except (URLError, TimeoutError):
         raise ValueError("Could not reach the model service within the timeout. Check that it is running and reachable.") from None

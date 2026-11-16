@@ -468,3 +468,10 @@ remains accurate. Failed imports leave the current dataset selected. The latest
 uploaded snapshot selection lasts for the browser session; its database persists
 in the Docker data volume. Older snapshots are retained, not overwritten or deleted.
 Future adapters can supply the same normalized records and provenance contract.
+
+
+Model-client tests use a fake provider bound to loopback inside the test container.
+They exercise the actual HTTP request format, status errors, invalid JSON, empty
+responses, and response-size limits without contacting an external provider.
+The client does not follow redirects, preventing credentials from being forwarded
+to a different endpoint. Provider errors are not automatically retried.
