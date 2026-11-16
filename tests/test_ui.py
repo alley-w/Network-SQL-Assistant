@@ -227,5 +227,19 @@ class ImportPageTests(unittest.TestCase):
             self.assertEqual(len(app.metric), 0)
 
 
+class ResultColumnTests(unittest.TestCase):
+    def test_join_with_repeated_column_names_renders_and_downloads(self):
+        sql='SELECT d.id, s.id FROM devices d JOIN sites s ON s.id=d.site_id ORDER BY d.id LIMIT 2'
+        with patch('network_sql.ui.generate_sql',return_value=sql):
+            app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'ui.py')).run()
+            app.text_area[0].input('Show device and site identifiers').run()
+            app.button[0].click().run()
+            app.button[1].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(list(app.dataframe[0].value.columns),['id','id (2)'])
+            self.assertEqual(app.dataframe[0].value.values.tolist(),[[1,1],[2,1]])
+            self.assertEqual(len(app.get('download_button')),1)
+
+
 if __name__ == '__main__':
     unittest.main()

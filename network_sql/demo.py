@@ -7,6 +7,7 @@ import streamlit as st
 
 from network_sql.executor import execute_query
 from network_sql.exports import csv_text
+from network_sql.tables import column_labels
 
 
 def demo_cases():
@@ -47,7 +48,7 @@ def guided_demo(path):
     if saved is not None and saved['id'] == case['id']:
         result = saved['result']
         if result['rows']:
-            st.dataframe(pd.DataFrame(result['rows'], columns=result['columns']), hide_index=True)
+            st.dataframe(pd.DataFrame(result['rows'], columns=column_labels(result['columns'])), hide_index=True)
         else:
             st.info('No matching records in this snapshot.')
         st.download_button('Download demo CSV', csv_text(result), 'orion-demo-results.csv', 'text/csv')

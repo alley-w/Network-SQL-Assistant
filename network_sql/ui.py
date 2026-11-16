@@ -12,6 +12,7 @@ from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
 from network_sql.generation_cache import get_or_generate
 from network_sql.exports import csv_text
+from network_sql.tables import column_labels
 
 
 def clear_answer():
@@ -98,7 +99,7 @@ def ask_question():
         if not result["rows"]:
             st.info("No matching records. Check the date range and filters; an empty result does not imply an outage.")
         else:
-            st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
+            st.dataframe(pd.DataFrame(result["rows"], columns=column_labels(result["columns"])), hide_index=True)
             st.caption(f"{len(result['rows'])} row(s) returned")
             st.download_button("Download CSV", csv_text(result), "network-results.csv", "text/csv")
         if result["truncated"]:
