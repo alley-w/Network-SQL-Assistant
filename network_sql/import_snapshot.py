@@ -12,6 +12,7 @@ from pathlib import Path
 from network_sql.database import seed
 from network_sql.source import COLUMNS
 from network_sql.metadata import validate_provenance
+from network_sql.extensions import OPTIONAL_COLUMNS, validate_extensions, install_extensions
 
 
 def import_snapshot(source, destination, *, provenance=None):
@@ -22,8 +23,9 @@ def import_snapshot(source, destination, *, provenance=None):
     if source.stat().st_size > 20_000_000:
         raise ValueError('Snapshot JSON must be at most 20 MB.')
     payload = json.loads(source.read_text())
-    if not isinstance(payload, dict) or set(payload) != set(COLUMNS):
+    if not isinstance(payload, dict) or not set(COLUMNS) <= set(payload) or set(payload) - set(COLUMNS) - set(OPTIONAL_COLUMNS):
         raise ValueError('Export must contain sites, devices, and device_metrics arrays.')
+    validate_extensions(payload)
     for table, columns in COLUMNS.items():
         rows = payload[table]
         if not isinstance(rows, list) or not rows:
@@ -33,7 +35,7 @@ def import_snapshot(source, destination, *, provenance=None):
                 raise ValueError(f'Unexpected fields in {table}; use the documented export format.')
             for key, value in row.items():
                 if key in {'id', 'site_id', 'device_id'}:
-                    if type(value) is not int or value <= 0:
+                    if type(value) is not int or not 0 < value <= 9223372036854775807:
                         raise ValueError(f'{table}.{key} must be a positive integer.')
                 elif key in {'cpu_pct', 'memory_pct'}:
                     if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 100:
@@ -61,8 +63,9 @@ def import_snapshot(source, destination, *, provenance=None):
                     columns = sorted(COLUMNS[table])
                     db.executemany(f'INSERT INTO {table} ({", ".join(columns)}) VALUES ({", ".join("?" for _ in columns)})',
                                    [[row[column] for column in columns] for row in payload[table]])
+                install_extensions(db, payload)
         except sqlite3.IntegrityError:
-            raise ValueError('Export contains duplicate identifiers, duplicate samples, or invalid device/site references.') from None
+            raise ValueError('Export contains duplicate identifiers, duplicate samples, or invalid references, or inconsistent alert lifecycle timestamps.') from None
         with closing(sqlite3.connect(temporary)) as db, db:
             db.execute('CREATE TABLE snapshot_metadata (source TEXT NOT NULL, simulated INTEGER NOT NULL, metric_kind TEXT NOT NULL)')
             db.execute('INSERT INTO snapshot_metadata VALUES (?, ?, ?)',

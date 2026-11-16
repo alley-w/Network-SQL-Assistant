@@ -23,6 +23,12 @@ def build_messages(db, question, reference_date=None):
             "Timestamps are UTC text in YYYY-MM-DD HH:MM:SS format. CPU and memory are "
             "percentages. A sample is not an incident or an outage. Use explicit date ranges; "
             "if a relative date has no reference date, return UNSUPPORTED. "
+            "Response times are recorded averages in milliseconds; packet loss is a percentage, not a count. "
+            "Null response time means unavailable, not zero latency. Alert occurrences count triggers, not notifications. "
+            "Acknowledgment is not clearance, and clearance does not prove outage recovery. "
+            "Open means cleared_at IS NULL as of snapshot_context.snapshot_at; never use the system clock. "
+            "Compute alert ages against that explicit snapshot timestamp. Missing history is not downtime. "
+            "No outage durations or SLA availability can be derived from sparse measurements. Correlation is not root cause. "
             "Use deterministic ordering for rankings, including a tie breaker. "
             "Limit lists to 100 rows unless the user requests fewer.\n" + metric_note + "\n\nSchema:\n" + schema
         )},

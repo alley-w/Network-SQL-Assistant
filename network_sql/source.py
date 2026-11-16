@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from network_sql.database import seed
+from network_sql.extensions import OPTIONAL_COLUMNS
 
 COLUMNS = {
     'sites': {'id', 'name'},
@@ -18,15 +19,17 @@ def read_only_connection(path):
 
 
 def application_schema(db):
-    tables = sorted(COLUMNS)
-    rows = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name IN (?, ?, ?) ORDER BY name", tables)
+    tables = sorted({**COLUMNS, **OPTIONAL_COLUMNS})
+    rows = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name IN (" + ",".join("?" for _ in tables) + ") ORDER BY name", tables)
     return "\n\n".join(row[0] + ';' for row in rows)
 
 
 def validate_schema(path):
     with closing(read_only_connection(path)) as db:
-        for table, columns in COLUMNS.items():
+        for table, columns in {**COLUMNS, **OPTIONAL_COLUMNS}.items():
             kind = db.execute('SELECT type FROM sqlite_master WHERE name=?', (table,)).fetchone()
+            if table in OPTIONAL_COLUMNS and kind is None:
+                continue
             actual = {row[1] for row in db.execute(f'PRAGMA table_info({table})')}
             if kind != ('table',) or actual != columns:
                 raise ValueError(f'Snapshot table {table} must have exactly these columns: {", ".join(sorted(columns))}')

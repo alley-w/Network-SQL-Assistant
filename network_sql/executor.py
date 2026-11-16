@@ -4,8 +4,9 @@ import math
 import time
 from contextlib import closing
 from pathlib import Path
+from network_sql.extensions import OPTIONAL_COLUMNS
 
-TABLES = {"sites", "devices", "device_metrics"}
+TABLES = {"sites", "devices", "device_metrics"} | set(OPTIONAL_COLUMNS)
 FUNCTIONS = {"count", "avg", "sum", "min", "max", "round", "abs", "coalesce",
              "nullif", "ifnull", "date", "datetime", "strftime", "julianday",
              "unixepoch", "lower", "upper", "length", "substr", "substring"}
