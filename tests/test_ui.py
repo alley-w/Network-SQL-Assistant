@@ -97,5 +97,44 @@ class WorkspaceTests(unittest.TestCase):
             model.assert_not_called()
 
 
+class GuidedDemoTests(unittest.TestCase):
+    def start(self):
+        return AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'ui.py')).run()
+
+    def test_guided_orion_demo_runs_without_model(self):
+        with patch('network_sql.ui.generate_sql', side_effect=AssertionError('No API calls')) as model:
+            app = self.start()
+            app.selectbox(key='dataset').select('SolarWinds Orion demo').run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.radio[0].value, 'Guided offline demo')
+            app.button[0].click().run()
+            self.assertEqual(app.dataframe[0].value.iloc[0, 0], 3)
+            self.assertIn('verified', app.success[0].value)
+            from network_sql.demo import demo_cases
+            unsupported = next(case['question'] for case in demo_cases() if case['id'] == 'instant_peak')
+            app.selectbox(key='demo_question').select(unsupported).run()
+            self.assertEqual(len(app.button), 0)
+            self.assertEqual(len(app.dataframe), 0)
+            self.assertIn('cannot be answered', app.warning[0].value)
+            model.assert_not_called()
+
+    def test_switching_dataset_clears_answer_and_sessions_stay_independent(self):
+        with patch('network_sql.ui.generate_sql', return_value='SELECT COUNT(*) FROM devices'):
+            app = self.start()
+            app.text_area[0].input('Count devices').run()
+            app.button[0].click().run()
+            app.button[1].click().run()
+            self.assertEqual(app.dataframe[0].value.iloc[0, 0], 6)
+            other = self.start()
+            app.selectbox(key='dataset').select('SolarWinds Orion demo').run()
+            self.assertNotIn('answer', app.session_state)
+            self.assertNotIn('result', app.session_state)
+            self.assertEqual(other.selectbox(key='dataset').value, 'Synthetic SQL lab')
+            app.selectbox(key='dataset').select('Synthetic SQL lab').run()
+            self.assertEqual(len(app.dataframe), 0)
+            self.assertEqual(len(app.button), 1)
+            self.assertFalse(app.exception)
+
+
 if __name__ == "__main__":
     unittest.main()

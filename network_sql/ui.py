@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from network_sql.source import database_path, dataset_caption
+from network_sql.workspace import current_database, current_caption, dataset_options, selected_dataset, ORION
 from network_sql.dates import resolve_question
 from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
@@ -20,10 +20,17 @@ def clear_answer():
 
 
 def ask_question():
-    path = database_path()
+    path = current_database()
     st.title("Ask a question")
     st.write("Ask about network performance. Review the SQL, then explore the results.")
-    st.caption(dataset_caption())
+    st.caption(current_caption())
+
+    if selected_dataset() == ORION:
+        mode = st.radio("Question mode", ["Guided offline demo", "Ask a model"], key="question_mode", on_change=clear_answer)
+        if mode == "Guided offline demo":
+            from network_sql.demo import guided_demo
+            guided_demo(path)
+            return
 
     st.text_area("Monitoring question", key="question", on_change=clear_answer,
                  placeholder="Which devices recorded CPU above 80%, and how many samples did each have?")
@@ -94,8 +101,12 @@ def main():
     from network_sql.views import explore_data, evaluation_results
 
     st.set_page_config(page_title="Network SQL Assistant", page_icon="📡", layout="wide")
+    with st.sidebar:
+        options = dataset_options()
+        default = options.index(selected_dataset()) if selected_dataset() in options else 0
+        st.selectbox("Dataset", options, index=default, key="dataset", on_change=clear_answer)
     try:
-        database_path()
+        current_database()
     except (ValueError, sqlite3.Error) as error:
         st.error(str(error))
         st.stop()
@@ -105,7 +116,7 @@ def main():
             st.session_state[key] = st.session_state[key]
     with st.sidebar:
         st.header("Network SQL Assistant")
-        st.caption(dataset_caption())
+        st.caption(current_caption())
     page = st.navigation([
         st.Page(ask_question, title="Ask a question", icon="💬", default=True),
         st.Page(explore_data, title="Explore data", icon="🗃️", url_path="data"),

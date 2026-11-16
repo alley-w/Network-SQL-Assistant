@@ -48,7 +48,14 @@ Run the offline suite with `docker compose run --build --rm lab python -m unitte
 docker compose up --build -d web
 ```
 
-Open http://localhost:8501. The sidebar links to **Ask a question**, **Explore data**,
+Open http://localhost:8501. Choose **SolarWinds Orion demo** in the sidebar for a
+credential-free walkthrough. The default **Guided offline demo** mode runs reviewed
+SQL examples without contacting a model. It explains unsupported questions, too.
+Switch to **Ask a model** for explicit model generation; that may incur provider
+charges. Dataset selection is local to each browser session and clears prior
+answers when changed. It does not edit `.env` or affect other users.
+
+The sidebar links to **Ask a question**, **Explore data**,
 and **Evaluation results**. Explore data shows counts, schema, and table previews.
 Evaluation results displays saved baselines and the latest reports from the data
 volume, with failed-question filtering. These pages make no model calls.

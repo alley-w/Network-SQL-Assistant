@@ -8,16 +8,16 @@ import pandas as pd
 import streamlit as st
 
 from network_sql.executor import execute_query
-from network_sql.source import database_path, dataset_caption
+from network_sql.workspace import current_database, current_caption
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def explore_data():
-    path = database_path()
+    path = current_database()
     st.title("Explore data")
-    st.write("Each site has devices; each device has hourly CPU and memory samples.")
-    st.caption(dataset_caption())
+    st.write("Each site has devices; each device has timestamped CPU and memory records.")
+    st.caption(current_caption())
     counts = execute_query(path, "SELECT (SELECT COUNT(*) FROM sites), (SELECT COUNT(*) FROM devices), (SELECT COUNT(*) FROM device_metrics)")["rows"][0]
     for column, label, count in zip(st.columns(3), ("Sites", "Devices", "Samples"), counts):
         column.metric(label, count)

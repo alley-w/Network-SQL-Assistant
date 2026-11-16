@@ -1,0 +1,49 @@
+"""Session-local dataset selection for Streamlit; never changes process configuration."""
+import os
+from pathlib import Path
+
+import streamlit as st
+
+from network_sql.adapters.solarwinds import import_orion
+from network_sql.source import database_path, describe_dataset, validate_schema
+
+SYNTHETIC = 'Synthetic SQL lab'
+ORION = 'SolarWinds Orion demo'
+CONFIGURED = 'Configured snapshot'
+ORION_PATH = Path('data/orion-guided-demo-v1.db')
+FIXTURES = Path(__file__).resolve().parent / 'fixtures'
+
+
+def dataset_options():
+    return [SYNTHETIC, ORION] + ([CONFIGURED] if os.environ.get('NETWORK_DB_PATH', '').strip() else [])
+
+
+def selected_dataset():
+    return st.session_state.get('dataset', CONFIGURED if os.environ.get('NETWORK_DB_PATH', '').strip() else SYNTHETIC)
+
+
+def current_database():
+    selected = selected_dataset()
+    if selected == ORION:
+        if not ORION_PATH.exists():
+            try:
+                import_orion(FIXTURES / 'orion_nodes_simulated.json', FIXTURES / 'orion_history_simulated.json', ORION_PATH, simulated=True)
+            except FileExistsError:
+                # Another browser session may have published the same demo first.
+                pass
+        validate_schema(ORION_PATH)
+        return ORION_PATH
+    if selected == SYNTHETIC:
+        from network_sql.database import seed
+        path = Path('data/network.db')
+        seed(path)
+        return path
+    if selected == CONFIGURED:
+        return database_path()
+    raise ValueError('Choose an available dataset in the sidebar.')
+
+
+def current_caption():
+    if selected_dataset() == SYNTHETIC:
+        return 'Synthetic dataset · November 1–7, 2026 · All timestamps are UTC'
+    return describe_dataset(current_database())
