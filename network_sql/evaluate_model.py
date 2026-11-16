@@ -15,9 +15,12 @@ from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
 from network_sql.dates import ClarificationRequired
 from network_sql.source import validate_schema
+from network_sql.evaluation_io import validate_cases, write_report
 
 
-def evaluate_cases(path, cases, generate=generate_sql):
+def evaluate_cases(path, cases, generate=None):
+    validate_cases(cases)
+    generate = generate if generate is not None else generate_sql
     results = []
     for case in cases:
         started = time.monotonic()
@@ -77,9 +80,10 @@ def main():
     parser.add_argument("--reference-only", action="store_true", help="Check reference SQL without model calls; does not measure model accuracy")
     args = parser.parse_args()
     cases_file = Path(args.cases)
-    cases = json.loads(cases_file.read_text())
-    if not cases:
-        parser.error("Reference set is empty")
+    try:
+        cases = validate_cases(json.loads(cases_file.read_text()))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     if not args.reference_only and not all(os.environ.get(key, "").strip() for key in ("LLM_BASE_URL", "LLM_MODEL")):
         parser.error("Configure LLM_BASE_URL and LLM_MODEL in .env first")
     skipped = 0
@@ -120,8 +124,7 @@ def main():
                   cases_file=cases_file.name,
                   scope=("Reference SQL verification only; no model accuracy or unsupported-request handling measured." if args.reference_only else "Development-question evaluation on a selected dataset; not production accuracy."))
     destination = Path(args.report)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(report, indent=2) + "\n")
+    write_report(destination, report)
     print(f"\n{report['passed']}/{report['total']} correct ({report['accuracy']:.0%}). Report: {destination}")
     return 0 if report["passed"] == report["total"] else 1
 

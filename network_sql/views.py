@@ -9,6 +9,7 @@ import streamlit as st
 
 from network_sql.executor import execute_query
 from network_sql.workspace import current_database, current_caption
+from network_sql.evaluation_io import load_report
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -56,7 +57,7 @@ def evaluation_results():
         return
     selected = st.selectbox("Report", list(available))
     try:
-        report = json.loads(available[selected].read_text())
+        report = load_report(available[selected])
         results = report["results"]
         if not isinstance(results, list):
             raise ValueError("Invalid results")
@@ -66,7 +67,8 @@ def evaluation_results():
         return
     st.caption("Evaluation mode: " + report.get("evaluation_mode", "historical model run"))
     st.metric("Questions passed", f"{passed}/{total}")
-    st.caption(f"Model: {report.get('model', 'unspecified')} · Recorded: {report.get('created_at', 'unspecified')}")
+    model = report.get("model") or "No model used"
+    st.caption(f"Model: {model} · Recorded: {report.get('created_at', 'unspecified')}")
     st.info(report.get("scope", "Results on a small synthetic dataset; not a production accuracy estimate."))
     failures_only = st.checkbox("Show failed questions only")
     visible = [r for r in results if not failures_only or r.get("status") != "pass"]

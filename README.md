@@ -442,3 +442,9 @@ threshold. CPU/memory charts and the table show the latest 100 records; summary
 metrics use every matching record. A visible warning identifies a truncated chart.
 Empty results do not establish downtime. Lines connect observations and do not
 reconstruct activity between them. Dashboard filters make no model calls.
+
+
+Evaluation input sets are validated before generation. Reports publish atomically
+so an interrupted write leaves the preceding report readable. The viewer checks
+that totals and pass counts agree with the actual results; corrupt or incomplete
+reports produce a readable warning rather than an apparent accuracy score.
