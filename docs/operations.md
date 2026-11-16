@@ -86,6 +86,10 @@ alert_objects          node-scoped Orion.AlertObjects results with NodeID alias
 alert_history          Orion.AlertHistory results for complete simple occurrences
 ```
 
+The optional top-level boolean `simulated` flag records authored provenance.
+Bundled samples set it to true, and importing cannot accidentally downgrade that
+flag by leaving the UI checkbox clear.
+
 Every query result is a `{"results": [...]}` object. Network rows need NodeID,
 DateTime, AvgResponseTime (explicit null allowed), and PercentLoss. Alert definition
 rows need AlertID, Name, and documented Severity codes. Object rows need

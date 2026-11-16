@@ -59,14 +59,18 @@ def export_bundle():
     nodes=[{'NodeID':d['id'],'Caption':d['hostname'],
             'Site':next(s['name'] for s in data['sites'] if s['id']==d['site_id']),
             'DeviceType':d['device_type']} for d in data['devices']]
-    objects=[{'AlertObjectID':1000+a['id'],'AlertID':a['alert_id'],'NodeID':a['device_id'],'EntityType':'Orion.Nodes'} for a in data['alert_occurrences']]
+    pairs={}
+    for occurrence in data['alert_occurrences']:
+        pair=(occurrence['alert_id'],occurrence['device_id'])
+        if pair not in pairs: pairs[pair]=1001+len(pairs)
+    objects=[{'AlertObjectID':identity,'AlertID':pair[0],'NodeID':pair[1],'EntityType':'Orion.Nodes'} for pair,identity in pairs.items()]
     history=[]
     for occurrence in data['alert_occurrences']:
         for kind,key in [(0,'triggered_at'),(2,'acknowledged_at'),(1,'cleared_at')]:
             if occurrence[key] is not None:
                 history.append({'AlertHistoryID':len(history)+1,'AlertActiveID':occurrence['id'],
-                                'AlertObjectID':1000+occurrence['id'],'EventType':kind,'TimeStamp':iso(occurrence[key])})
-    return {'snapshot_at':'2026-11-08T00:00:00Z','nodes':{'results':nodes},
+                                'AlertObjectID':pairs[(occurrence['alert_id'],occurrence['device_id'])],'EventType':kind,'TimeStamp':iso(occurrence[key])})
+    return {'simulated':True,'snapshot_at':'2026-11-08T00:00:00Z','nodes':{'results':nodes},
             'cpu_history':{'results':[{'NodeID':r['device_id'],'DateTime':iso(r['collected_at']),'AvgLoad':r['cpu_pct'],'AvgPercentMemoryUsed':r['memory_pct']} for r in data['device_metrics']]},
             'network_history':{'results':[{'NodeID':r['device_id'],'DateTime':iso(r['collected_at']),'AvgResponseTime':r['response_ms'],'PercentLoss':r['packet_loss_pct']} for r in data['network_metrics']]},
             'alert_configurations':{'results':[{'AlertID':r['id'],'Name':r['name'],'Severity':2 if r['severity']=='critical' else 1} for r in data['alert_definitions']]},

@@ -14,6 +14,8 @@ from network_sql.operations_demo import export_bundle as bundle
 class OrionOperationalAdapterTests(unittest.TestCase):
     def test_history_round_trip_counts_triggers_not_actions_and_handles_unsorted_rows(self):
         raw=bundle()
+        self.assertEqual(len(raw['alert_objects']['results']),5)
+        self.assertEqual(len({r['AlertObjectID'] for r in raw['alert_history']['results'] if r['AlertActiveID'] in {1,2,3}}),1)
         raw['alert_history']['results'].append({'AlertHistoryID':9999,'AlertActiveID':1,'AlertObjectID':1001,'EventType':6,'TimeStamp':'2026-11-04T12:01:00Z'})
         raw['alert_history']['results'].reverse()
         normalized=normalize_bundle(raw)
@@ -44,3 +46,16 @@ class OrionOperationalAdapterTests(unittest.TestCase):
             import_bundle(source,target)
             self.assertEqual(execute_query(target,'SELECT COUNT(*) FROM device_metrics')['rows'],[[0]])
             self.assertEqual(execute_query(target,'SELECT COUNT(*) FROM network_metrics')['rows'],[[1171]])
+
+    def test_bundled_simulation_provenance_cannot_be_accidentally_downgraded(self):
+        from contextlib import closing
+        from network_sql.source import read_only_connection
+        from network_sql.metadata import read_metadata
+        raw=bundle()
+        with tempfile.TemporaryDirectory() as directory:
+            source,target=Path(directory)/'bundle.json',Path(directory)/'snapshot.db'
+            source.write_text(json.dumps(raw));import_bundle(source,target,simulated=False)
+            with closing(read_only_connection(target)) as db:
+                self.assertTrue(read_metadata(db)['simulated'])
+        raw['simulated']='yes'
+        with self.assertRaises(ValueError): normalize_bundle(raw)

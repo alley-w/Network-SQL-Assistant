@@ -43,6 +43,7 @@ def import_data():
         uploads.append(st.file_uploader('Operational Orion bundle JSON',type=['json'],key='upload_operations'))
         simulated=st.checkbox('These are simulated records',key='upload_operations_simulated')
         st.info('The bundle includes inventory, CPU/network history, alert definitions, node-scoped alert objects, lifecycle history, and an explicit snapshot timestamp. Only complete simple lifecycles are supported.')
+        st.caption('The authored sample includes a simulation flag that is preserved even if the checkbox is left clear.')
         with st.expander('Download an authored sample bundle'):
             import json
             from network_sql.operations_demo import export_bundle
@@ -54,5 +55,9 @@ def import_data():
         st.error(st.session_state.import_error)
     if 'import_success' in st.session_state:
         counts = st.session_state.import_success
-        st.success(f"Snapshot selected: {counts['sites']} sites · {counts['devices']} devices · {counts['device_metrics']} records.")
-        st.write('Open Monitoring overview or Explore data to inspect it. Ask a question uses this snapshot; model generation remains an explicit action.')
+        st.success(f"Snapshot selected: {counts['sites']} sites · {counts['devices']} devices · {counts['device_metrics']} CPU/memory records.")
+        if 'network_metrics' in counts:
+            st.caption(f"Network-quality records: {counts['network_metrics']}")
+        if 'alert_occurrences' in counts:
+            st.caption(f"Alert definitions: {counts['alert_definitions']} · Alert occurrences: {counts['alert_occurrences']}")
+        st.write('Open an investigation page or Explore data to inspect it. Ask a question uses this snapshot; model generation remains an explicit action.')

@@ -23,8 +23,10 @@ def positive(value,label):
 
 def normalize_bundle(bundle):
     names={'nodes','cpu_history','network_history','alert_configurations','alert_objects','alert_history','snapshot_at'}
-    if not isinstance(bundle,dict) or set(bundle)!=names:
+    if not isinstance(bundle,dict) or set(bundle)-{'simulated'}!=names:
         raise ValueError('Operational bundle requires nodes, cpu_history, network_history, alert_configurations, alert_objects, alert_history, and snapshot_at.')
+    if 'simulated' in bundle and type(bundle['simulated']) is not bool:
+        raise ValueError('The optional simulated provenance flag must be a boolean.')
     result=normalize(bundle['nodes'],bundle['cpu_history'],allow_empty_history=True)
     result['snapshot_context']=[{'snapshot_at':utc_timestamp(bundle['snapshot_at'])}]
     result['network_metrics']=[{'device_id':required(row,'NodeID'),'collected_at':utc_timestamp(required(row,'DateTime')),
@@ -41,12 +43,17 @@ def normalize_bundle(bundle):
             raise ValueError('Alert IDs must be unique and Severity must use documented Orion codes 0–4.')
         definition_ids.add(identity)
         result['alert_definitions'].append({'id':identity,'name':required(row,'Name'),'severity':SEVERITY[severity]})
-    objects={}
+    objects={};object_pairs=set()
+    device_ids={positive(row['id'],'NodeID') for row in result['devices']}
     for row in rows(bundle['alert_objects'],'Alert objects'):
         identity=positive(required(row,'AlertObjectID'),'AlertObjectID')
         if identity in objects or required(row,'EntityType')!='Orion.Nodes':
             raise ValueError('Only unique, node-scoped AlertObjects are supported. Interface/global/cumulative alerts need a richer entity model.')
-        objects[identity]=(positive(required(row,'AlertID'),'AlertID'),positive(required(row,'NodeID'),'NodeID'))
+        pair=(positive(required(row,'AlertID'),'AlertID'),positive(required(row,'NodeID'),'NodeID'))
+        if pair in object_pairs or pair[0] not in definition_ids or pair[1] not in device_ids:
+            raise ValueError('AlertObjects need unique rule/node pairs with known inventory and definitions.')
+        object_pairs.add(pair)
+        objects[identity]=pair
     groups={};event_ids=set()
     for row in rows(bundle['alert_history'],'Alert history'):
         identity=positive(required(row,'AlertHistoryID'),'AlertHistoryID')
@@ -84,7 +91,9 @@ def normalize_bundle(bundle):
 def import_bundle(source,destination,*,simulated=False):
     source=Path(source)
     if source.stat().st_size>20_000_000: raise ValueError('Bundle must be at most 20 MB.')
-    payload=normalize_bundle(json.loads(source.read_text()))
+    bundle=json.loads(source.read_text())
+    payload=normalize_bundle(bundle)
+    simulated=simulated or bundle.get('simulated',False)
     with tempfile.TemporaryDirectory() as directory:
         normalized=Path(directory)/'normalized.json';normalized.write_text(json.dumps(payload))
         return import_snapshot(normalized,destination,provenance={'source':'solarwinds_orion','simulated':simulated,'metric_kind':'interval_average'})
