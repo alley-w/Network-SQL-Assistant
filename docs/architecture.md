@@ -48,7 +48,8 @@ are separate user actions. Prompt instructions do not enforce database permissio
 
 SQLite opens generated queries with `mode=ro`, query-only mode, an authorizer,
 restricted reporting functions, expression/value/SQL-length limits, and a
-cooperative two-second progress budget. Results contain at most 100 rows.
+cooperative two-second progress budget. Results contain at most 100 rows. Binary and non-finite numeric results are
+rejected before table rendering or JSON report serialization.
 Dashboard summaries aggregate all matching rows; chart/table previews identify
 when only the latest 100 records are shown.
 

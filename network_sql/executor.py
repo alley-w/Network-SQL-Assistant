@@ -1,5 +1,6 @@
 """Constrain untrusted SQL with SQLite's engine-level authorizer."""
 import sqlite3
+import math
 import time
 from contextlib import closing
 from pathlib import Path
@@ -26,7 +27,7 @@ def authorize(action, first, second, database, source):
 def execute_query(path, sql, *, parameters=(), max_rows=100, timeout_seconds=2.0):
     if not isinstance(sql, str) or not sql.strip() or len(sql) > 20000:
         raise ValueError("Expected SQL text between 1 and 20,000 characters.")
-    if not 1 <= max_rows <= 100 or not 0 < timeout_seconds <= 2:
+    if type(max_rows) is not int or type(timeout_seconds) not in (int, float) or not 1 <= max_rows <= 100 or not 0 < timeout_seconds <= 2:
         raise ValueError("Query limits must be 1–100 rows and at most 2 seconds.")
     if sql.strip() == "UNSUPPORTED":
         raise ValueError("This question cannot be answered from the current schema.")
@@ -49,5 +50,8 @@ def execute_query(path, sql, *, parameters=(), max_rows=100, timeout_seconds=2.0
             rows = cursor.fetchmany(max_rows + 1)
         except sqlite3.Error as error:
             raise ValueError(f"Query rejected or stopped: {error}") from None
-        return {"columns": columns, "rows": [list(row) for row in rows[:max_rows]],
+        displayed = rows[:max_rows]
+        if any(isinstance(value, bytes) or (isinstance(value, float) and not math.isfinite(value)) for row in displayed for value in row):
+            raise ValueError("Query results must contain text, finite numbers, or null; binary and infinite values are not supported.")
+        return {"columns": columns, "rows": [list(row) for row in displayed],
                 "truncated": len(rows) > max_rows}
