@@ -87,3 +87,14 @@ def quality_history(path,**options):
     where,params=filters(**options)
     return execute_query(path,'''SELECT m.collected_at,d.hostname,m.response_ms,m.packet_loss_pct
         FROM network_metrics m JOIN devices d ON d.id=m.device_id'''+where+' ORDER BY m.collected_at DESC,d.hostname',parameters=params)
+
+
+def alert_rankings(path,dimension='rule',**options):
+    if dimension not in {'rule','device'}: raise ValueError('Rank by rule or device.')
+    label,identity=('r.name','r.id') if dimension=='rule' else ('d.hostname','d.id')
+    where,params=alert_filters(**options)
+    return execute_query(path,f'''SELECT {identity} AS id,{label} AS name,COUNT(*) AS triggers,
+        COUNT(DISTINCT a.device_id) AS affected_devices,
+        COALESCE(SUM(CASE WHEN a.cleared_at IS NULL THEN 1 ELSE 0 END),0) AS open_occurrences,
+        COALESCE(SUM(CASE WHEN a.cleared_at IS NOT NULL AND unixepoch(a.cleared_at)-unixepoch(a.triggered_at)<=120 THEN 1 ELSE 0 END),0) AS cleared_within_two_minutes
+        '''+ALERT_JOIN+where+f' GROUP BY {identity} ORDER BY triggers DESC,name,id',parameters=params)

@@ -80,3 +80,14 @@ class OperationalQueryTests(unittest.TestCase):
         report=verify(Path(self.directory.name)/'report.json')
         self.assertEqual((report['passed'],report['total']),(21,21))
         self.assertEqual(report['unsupported_cases_not_tested'],4)
+
+
+    def test_noise_rankings_and_short_clearances_have_explicit_meaning(self):
+        from network_sql.operations_reporting import alert_rankings
+        rules=alert_rankings(self.path)
+        rows={row[1]:row for row in rules['rows']}
+        self.assertEqual(rows['Packet loss'][2:], [4,1,1,2])
+        devices=alert_rankings(self.path,'device')
+        self.assertEqual(devices['rows'][0][1:3],['demo-central-switch',4])
+        filtered=alert_rankings(self.path,'rule',state='unacknowledged')
+        self.assertEqual(sum(row[2] for row in filtered['rows']),2)

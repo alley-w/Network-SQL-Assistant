@@ -45,30 +45,43 @@ def alert_analysis():
     d.metric('Mean observed acknowledgment',f"{summary['mean_ack_minutes']:.2f} min" if summary['mean_ack_minutes'] is not None else '—')
     st.caption(f"Acknowledgment mean uses {summary['acknowledged_count']} acknowledged occurrences only. Unacknowledged alerts are excluded, not assigned a zero delay.")
     st.info('Acknowledgment is not clearance. A cleared alert does not establish outage recovery. Repeated triggers indicate alert activity, not a proven fault or root cause.')
-    trends=queries.alert_trends(path,**options)
-    if trends['rows']:
-        st.subheader('Triggers by UTC date')
-        st.altair_chart(trigger_chart(frame(trends)),width='stretch')
     result=queries.alerts(path,**options)
     if not result['rows']:
         st.info('No alert occurrences match these filters.')
         return
-    if result['truncated']: st.warning('The table and investigation choices show the latest 100 matching occurrences. Summary metrics cover all matching occurrences.')
-    st.subheader('Occurrence history')
-    st.dataframe(frame(result),hide_index=True)
-    st.download_button('Download displayed alerts',csv_text(result),'alert-occurrences-utc.csv','text/csv')
-    if queries.supports(path,'network_metrics'):
-        st.subheader('Measurements around a trigger')
-        choices={row[0]:f"#{row[0]} · {row[1]} · {row[2]} · {row[4]} UTC" for row in result['rows']}
-        if st.session_state.get('ops_occurrence') not in choices: st.session_state.ops_occurrence=next(iter(choices))
-        occurrence=st.selectbox('Alert occurrence',list(choices),format_func=choices.get,key='ops_occurrence')
-        window=queries.alert_window(path,occurrence)
-        st.caption('Window: two hours before through one hour after the trigger, inclusive. CPU/memory are joined only at identical timestamps. This view shows temporal association, not causation.')
-        if window['rows']:
-            st.dataframe(frame(window),hide_index=True)
-            if window['truncated']: st.warning('Showing the first 100 records in this investigation window.')
+    history_tab,noise_tab,context_tab=st.tabs(['Occurrences','Repeated activity','Measurements'])
+    with history_tab:
+        trends=queries.alert_trends(path,**options)
+        if trends['rows']:
+            st.subheader('Triggers by UTC date')
+            st.altair_chart(trigger_chart(frame(trends)),width='stretch')
+            st.caption('Dates without a bar have no exported matching trigger record; this is not a guarantee of complete monitoring coverage.')
+        if result['truncated']: st.warning('The table and investigation choices show the latest 100 matching occurrences. Summary metrics cover all matching occurrences.')
+        st.subheader('Occurrence history')
+        st.dataframe(frame(result),hide_index=True)
+        st.download_button('Download displayed alerts',csv_text(result),'alert-occurrences-utc.csv','text/csv')
+    with noise_tab:
+        dimension=st.radio('Rank repeated activity by',['Alert rule','Device'],horizontal=True,key='ops_rank')
+        ranks=queries.alert_rankings(path,'rule' if dimension=='Alert rule' else 'device',**options)
+        st.caption('Counts respect the selected site, severity, and state. Short clearances are observed alert lifetimes, not proof of flapping or outage recovery.')
+        st.dataframe(frame(ranks),hide_index=True)
+        if ranks['truncated']: st.warning('Showing the top 100 ranked groups; ordering is deterministic.')
+        st.download_button('Download displayed activity ranking',csv_text(ranks),'alert-activity-ranking.csv','text/csv')
+    with context_tab:
+        if not queries.supports(path,'network_metrics'):
+            st.info('No network-quality measurements were exported for this dataset.')
         else:
-            st.info('No network-quality measurements were exported in this window. Do not infer recovery, downtime, or cause from their absence.')
+            st.subheader('Measurements around a trigger')
+            choices={row[0]:f"#{row[0]} · {row[1]} · {row[2]} · {row[4]} UTC" for row in result['rows']}
+            if st.session_state.get('ops_occurrence') not in choices: st.session_state.ops_occurrence=next(iter(choices))
+            occurrence=st.selectbox('Alert occurrence',list(choices),format_func=choices.get,key='ops_occurrence')
+            window=queries.alert_window(path,occurrence)
+            st.caption('Window: two hours before through one hour after the trigger, inclusive. CPU/memory are joined only at identical timestamps. This view shows temporal association, not causation.')
+            if window['rows']:
+                st.dataframe(frame(window),hide_index=True)
+                if window['truncated']: st.warning('Showing the first 100 records in this investigation window.')
+            else:
+                st.info('No network-quality measurements were exported in this window. Do not infer recovery, downtime, or cause from their absence.')
 
 
 def network_quality():
