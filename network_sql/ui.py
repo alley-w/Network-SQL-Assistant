@@ -1,6 +1,4 @@
 """Local browser interface; generation and execution are separate actions."""
-import csv
-import io
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -13,6 +11,7 @@ from network_sql.dates import resolve_question
 from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
 from network_sql.generation_cache import get_or_generate
+from network_sql.exports import csv_text
 
 
 def clear_answer():
@@ -23,6 +22,7 @@ def clear_answer():
 def change_dataset():
     clear_answer()
     st.session_state.pop("generation_cache", None)
+    st.session_state.pop("demo_result", None)
     for key in list(st.session_state):
         if key.startswith('overview_') or key in {'question_mode', 'demo_question'}:
             st.session_state.pop(key, None)
@@ -100,14 +100,7 @@ def ask_question():
         else:
             st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
             st.caption(f"{len(result['rows'])} row(s) returned")
-            output = io.StringIO()
-            writer = csv.writer(output)
-            # Escape spreadsheet formula prefixes in exported text cells.
-            def cell(value):
-                return "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
-            writer.writerow([cell(value) for value in result["columns"]])
-            writer.writerows([[cell(value) for value in row] for row in result["rows"]])
-            st.download_button("Download CSV", output.getvalue(), "network-results.csv", "text/csv")
+            st.download_button("Download CSV", csv_text(result), "network-results.csv", "text/csv")
         if result["truncated"]:
             st.warning("Showing the first 100 rows. Narrow the question for more focused results.")
 
@@ -128,8 +121,8 @@ def main():
         st.error(str(error))
         st.stop()
     # Retain question widgets when their page is temporarily absent.
-    for key in ("question", "reference_date"):
-        if key in st.session_state:
+    for key in list(st.session_state):
+        if key in {"question", "reference_date", "question_mode", "demo_question"} or key.startswith('overview_'):
             st.session_state[key] = st.session_state[key]
     with st.sidebar:
         st.header("Network SQL Assistant")

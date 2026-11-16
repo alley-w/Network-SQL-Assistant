@@ -6,6 +6,7 @@ import altair as alt
 import streamlit as st
 
 from network_sql import reporting
+from network_sql.exports import csv_text
 from network_sql.workspace import current_database, current_caption
 
 
@@ -65,6 +66,11 @@ def overview():
     st.altair_chart(chart, width='stretch')
     st.caption('Timestamps are UTC. Lines connect recorded values; they do not show what happened between observations.')
     st.dataframe(data, hide_index=True)
+    export = data.copy()
+    export['collected_at'] = export['collected_at'].dt.strftime('%Y-%m-%d %H:%M:%S')
+    st.download_button('Download displayed records', csv_text({'columns':list(export.columns), 'rows':export.values.tolist()}),
+                       'monitoring-records-utc.csv', 'text/csv')
+    st.caption('CSV contains only the displayed records; timestamps are UTC.')
 
 
 def history_chart(data, column, label):

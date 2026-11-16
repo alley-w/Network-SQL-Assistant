@@ -84,3 +84,9 @@ Keep Streamlit while a local Python UI meets the need. A future FastAPI frontend
 can call the same generation, import, and execution services. A server deployment
 would additionally need authentication, authorization, job/process isolation,
 resource controls, and deployment-specific review.
+
+
+Demo answers remain in session state across reruns and downloads. Overview filters
+survive page navigation and are cleared when the dataset changes. CSV downloads
+escape formula-like text cells while retaining numeric values; overview exports
+contain only displayed records with explicit UTC timestamps.

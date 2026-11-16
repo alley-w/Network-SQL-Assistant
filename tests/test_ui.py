@@ -111,6 +111,9 @@ class GuidedDemoTests(unittest.TestCase):
             app.button[0].click().run()
             self.assertEqual(app.dataframe[0].value.iloc[0, 0], 3)
             self.assertIn('verified', app.success[0].value)
+            app.run()
+            self.assertEqual(app.dataframe[0].value.iloc[0, 0], 3)
+            self.assertEqual(len(app.get('download_button')), 1)
             from network_sql.demo import demo_cases
             unsupported = next(case['question'] for case in demo_cases() if case['id'] == 'instant_peak')
             app.selectbox(key='demo_question').select(unsupported).run()
