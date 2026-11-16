@@ -456,3 +456,15 @@ metric meaning, model name, and provider URL. It does not contain API keys.
 Errors are not cached. Check **Request a fresh model answer** to deliberately
 request a new generation. Switching datasets clears cached answers. This cache
 is temporary and is not shared between users or persisted to disk.
+
+
+### Import through the browser
+
+The Import data page accepts normalized JSON or a pair of Orion query-response
+JSON files. It validates them locally, creates a uniquely named immutable database
+under `data/imports/`, and selects **Imported this session** in that browser.
+No model calls occur. Mark simulated Orion files as simulated so the source label
+remains accurate. Failed imports leave the current dataset selected. The latest
+uploaded snapshot selection lasts for the browser session; its database persists
+in the Docker data volume. Older snapshots are retained, not overwritten or deleted.
+Future adapters can supply the same normalized records and provenance contract.

@@ -11,9 +11,11 @@ from pathlib import Path
 
 from network_sql.database import seed
 from network_sql.source import COLUMNS
+from network_sql.metadata import validate_provenance
 
 
-def import_snapshot(source, destination, *, orion_simulated=None):
+def import_snapshot(source, destination, *, provenance=None):
+    provenance = validate_provenance(provenance if provenance is not None else {"source": "normalized_export", "simulated": False, "metric_kind": "unknown"})
     source, destination = Path(source), Path(destination)
     if destination.exists():
         raise ValueError('Destination already exists. Choose a new snapshot filename.')
@@ -64,8 +66,7 @@ def import_snapshot(source, destination, *, orion_simulated=None):
         with closing(sqlite3.connect(temporary)) as db, db:
             db.execute('CREATE TABLE snapshot_metadata (source TEXT NOT NULL, simulated INTEGER NOT NULL, metric_kind TEXT NOT NULL)')
             db.execute('INSERT INTO snapshot_metadata VALUES (?, ?, ?)',
-                       ('normalized_export' if orion_simulated is None else 'solarwinds_orion',
-                        int(bool(orion_simulated)), 'unknown' if orion_simulated is None else 'interval_average'))
+                       (provenance['source'], int(provenance['simulated']), provenance['metric_kind']))
         os.link(temporary, destination)
     return {table: len(rows) for table, rows in payload.items()}
 

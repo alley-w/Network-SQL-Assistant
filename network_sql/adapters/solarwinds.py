@@ -72,7 +72,7 @@ def import_orion(nodes_file, history_file, destination, *, simulated=False):
     with tempfile.TemporaryDirectory() as directory:
         normalized = Path(directory) / 'normalized.json'
         normalized.write_text(json.dumps(payload))
-        return import_snapshot(normalized, destination, orion_simulated=simulated)
+        return import_snapshot(normalized, destination, provenance={'source': 'solarwinds_orion', 'simulated': simulated, 'metric_kind': 'interval_average'})
 
 
 def main():

@@ -178,5 +178,51 @@ class GenerationReuseTests(unittest.TestCase):
             self.assertNotIn('generation_cache', app.session_state)
 
 
+class ImportPageTests(unittest.TestCase):
+    def test_upload_callback_selects_new_dataset_before_widgets_rerun(self):
+        import io
+        import tempfile
+        from network_sql.uploads import import_uploads
+        fixtures = Path(__file__).resolve().parents[1] / 'network_sql' / 'fixtures'
+        # Mimic a normalized upload using the adapter's shared export contract.
+        from network_sql.adapters.solarwinds import normalize
+        import json
+        payload = normalize(json.loads((fixtures/'orion_nodes_simulated.json').read_text()), json.loads((fixtures/'orion_history_simulated.json').read_text()))
+        upload = io.BytesIO(json.dumps(payload).encode())
+        def page():
+            import streamlit as st
+            from network_sql.workspace import dataset_options
+            from network_sql.import_view import import_data
+            st.selectbox('Dataset', dataset_options(), key='dataset')
+            import_data()
+        with tempfile.TemporaryDirectory() as directory:
+            def save(kind, files, simulated=False):
+                return import_uploads(kind, files, directory=directory, simulated=simulated)
+            with patch('network_sql.import_view.st.file_uploader', return_value=upload), patch('network_sql.import_view.import_uploads', side_effect=save), patch('network_sql.llm.generate_sql') as model:
+                app = AppTest.from_function(page).run()
+                self.assertFalse(app.exception)
+                app.button[0].click().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.selectbox(key='dataset').value, 'Imported this session')
+                self.assertIn('3 devices', app.success[0].value)
+                self.assertTrue(Path(app.session_state.uploaded_snapshot).exists())
+                model.assert_not_called()
+
+    def test_invalid_report_displays_warning(self):
+        import tempfile
+        def page():
+            from network_sql.views import evaluation_results
+            evaluation_results()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'benchmarks').mkdir()
+            (root/'benchmarks'/'baseline.json').write_text('{"total": true, "passed": 1, "results": [null]}')
+            with patch('network_sql.views.ROOT', root):
+                app = AppTest.from_function(page).run()
+            self.assertFalse(app.exception)
+            self.assertIn('could not be read', app.warning[0].value)
+            self.assertEqual(len(app.metric), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

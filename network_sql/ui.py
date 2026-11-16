@@ -115,6 +115,7 @@ def ask_question():
 def main():
     from network_sql.views import explore_data, evaluation_results
     from network_sql.dashboard import overview
+    from network_sql.import_view import import_data
 
     st.set_page_config(page_title="Network SQL Assistant", page_icon="📡", layout="wide")
     with st.sidebar:
@@ -137,6 +138,7 @@ def main():
         st.Page(overview, title="Monitoring overview", icon="📈", url_path="overview"),
         st.Page(ask_question, title="Ask a question", icon="💬", default=True),
         st.Page(explore_data, title="Explore data", icon="🗃️", url_path="data"),
+        st.Page(import_data, title="Import data", icon="📥", url_path="import"),
         st.Page(evaluation_results, title="Evaluation results", icon="📊", url_path="evaluations"),
     ])
     page.run()
