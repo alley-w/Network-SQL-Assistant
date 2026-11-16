@@ -42,3 +42,18 @@ class OperationsPageTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(len(app.metric),0)
         self.assertTrue(any('no alert lifecycle export' in item.value for item in app.info))
+
+    def test_guided_operational_question_runs_without_model_and_clears_on_dataset_change(self):
+        from pathlib import Path
+        with patch('network_sql.ui.generate_sql',side_effect=AssertionError('No model requests')) as model:
+            app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'ui.py')).run()
+            app.selectbox(key='dataset').select('SolarWinds operations demo').run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.radio(key='question_mode').value,'Guided offline demo')
+            self.assertIn('unacknowledged',app.selectbox(key='demo_question').value)
+            app.button[0].click().run()
+            self.assertEqual(len(app.dataframe[0].value),2)
+            app.selectbox(key='dataset').select('Synthetic SQL lab').run()
+            self.assertNotIn('demo_result',app.session_state)
+            self.assertEqual(len(app.dataframe),0)
+            model.assert_not_called()

@@ -91,3 +91,26 @@ class OperationalQueryTests(unittest.TestCase):
         self.assertEqual(devices['rows'][0][1:3],['demo-central-switch',4])
         filtered=alert_rankings(self.path,'rule',state='unacknowledged')
         self.assertEqual(sum(row[2] for row in filtered['rows']),2)
+
+    def test_percentile_matches_independent_nearest_rank_oracle(self):
+        import math,random,sqlite3
+        from datetime import datetime,timedelta
+        from network_sql.operations_reporting import quality_summary
+        rng=random.Random(19)
+        for size in [0,1,2,19,20,21,100,501]:
+            values=[rng.randrange(0,300) if i%7 else None for i in range(size)]
+            with closing(sqlite3.connect(self.path)) as db,db:
+                db.execute('DELETE FROM network_metrics')
+                db.executemany('INSERT INTO network_metrics VALUES (?,?,?,?)',[(101,(datetime(2026,11,1)+timedelta(seconds=i)).strftime('%Y-%m-%d %H:%M:%S'),value,0) for i,value in enumerate(values)])
+            known=sorted(value for value in values if value is not None)
+            expected=known[math.ceil(0.95*len(known))-1] if known else None
+            with self.subTest(size=size):
+                self.assertEqual(quality_summary(self.path)['p95_response_ms'],expected)
+
+    def test_correlation_reference_uses_semantic_filters_not_fixture_occurrence_id(self):
+        import sqlite3
+        cases=json.loads((Path(__file__).resolve().parents[1]/'network_sql'/'fixtures'/'operations_cases.json').read_text())
+        case=next(c for c in cases if c['id']=='correlation_window')
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('UPDATE alert_occurrences SET id=id+10000')
+        self.assertEqual(execute_query(self.path,case['sql'])['rows'],case['expected_rows'])
