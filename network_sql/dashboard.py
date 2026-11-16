@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 
 import pandas as pd
+import altair as alt
 import streamlit as st
 
 from network_sql import reporting
@@ -42,7 +43,9 @@ def overview():
     except (ValueError, OverflowError) as error:
         st.warning(str(error))
         return
-    columns = st.columns(4)
+    first_row = st.columns(2)
+    second_row = st.columns(2)
+    columns = [*first_row, *second_row]
     columns[0].metric('Recorded values', values['records'])
     columns[1].metric('Devices with records', values['devices'])
     columns[2].metric('Mean recorded CPU', f"{values['mean_cpu']:.2f}%" if values['mean_cpu'] is not None else '—')
@@ -58,6 +61,21 @@ def overview():
     data = data.sort_values(['collected_at', 'hostname'])
     metric = st.radio('Chart metric', ['CPU', 'Memory'], horizontal=True, key='overview_metric')
     column = 'cpu_pct' if metric == 'CPU' else 'memory_pct'
-    st.line_chart(data, x='collected_at', y=column, color='hostname', y_label=f'{metric} (%)')
+    chart = history_chart(data, column, metric)
+    st.altair_chart(chart, width='stretch')
     st.caption('Timestamps are UTC. Lines connect recorded values; they do not show what happened between observations.')
     st.dataframe(data, hide_index=True)
+
+
+def history_chart(data, column, label):
+    """Use a UTC scale and a literal UTC tooltip, independent of browser timezone."""
+    chart_data = data.copy()
+    chart_data['recorded_utc'] = chart_data['collected_at'].dt.strftime('%Y-%m-%d %H:%M:%S UTC')
+    return alt.Chart(chart_data).mark_line(point=True).encode(
+        x=alt.X('collected_at:T', title='Recorded at (UTC)', scale=alt.Scale(type='utc')),
+        y=alt.Y(f'{column}:Q', title=f'{label} (%)', scale=alt.Scale(domain=[0, 100])),
+        color=alt.Color('hostname:N', title='Device'),
+        tooltip=[alt.Tooltip('recorded_utc:N', title='Recorded at (UTC)'),
+                 alt.Tooltip('hostname:N', title='Device'),
+                 alt.Tooltip(f'{column}:Q', title=f'{label} (%)')],
+    ).properties(height=300)

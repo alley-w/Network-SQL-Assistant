@@ -49,3 +49,15 @@ class ReportingTests(unittest.TestCase):
         rows = reporting.history(self.path)['rows']
         self.assertEqual(rows[0][:2], ['2026-11-01 13:00:00', 'demo-east-router'])
         self.assertEqual(len(rows), 6)
+
+
+class ChartTimezoneTests(unittest.TestCase):
+    def test_chart_uses_utc_scale_and_explicit_utc_tooltips(self):
+        import pandas as pd
+        from network_sql.dashboard import history_chart
+        data = pd.DataFrame({'collected_at':pd.to_datetime(['2026-11-01T12:00:00Z'],utc=True), 'hostname':['demo'], 'cpu_pct':[91]})
+        chart = history_chart(data, 'cpu_pct', 'CPU').to_dict()
+        self.assertEqual(chart['encoding']['x']['scale']['type'], 'utc')
+        self.assertEqual(chart['encoding']['x']['title'], 'Recorded at (UTC)')
+        rows = next(iter(chart['datasets'].values()))
+        self.assertEqual(rows[0]['recorded_utc'],'2026-11-01 12:00:00 UTC')
