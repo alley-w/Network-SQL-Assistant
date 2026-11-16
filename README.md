@@ -17,7 +17,9 @@ Open [localhost:8501](http://localhost:8501).
 1. Select **SolarWinds Orion demo** in the sidebar.
 2. Open **Ask a question** and keep **Guided offline demo** selected.
 3. Choose a question, review its reference SQL, and run it.
-4. Select **SolarWinds Orion week demo** and open **Monitoring overview** for
+4. Select **SolarWinds operations demo** for alert history, acknowledgment, response
+   time, and packet-loss investigations. See [the operational guide](docs/operations.md).
+5. Select **SolarWinds Orion week demo** and open **Monitoring overview** for
    a longer series with CPU spikes and missing measurements.
 
 These flows make **no model requests**. Reviewed demo SQL is explicitly labeled;
@@ -28,6 +30,8 @@ it is not presented as AI-generated output.
 | Page | What it does |
 | --- | --- |
 | Monitoring overview | Site/device filters, inclusive UTC dates, summary metrics, and CPU/memory charts |
+| Alert analysis | Open/unacknowledged alerts, trigger trends, activity rankings, and measurements around a trigger |
+| Response time and loss | Milliseconds, packet loss, missing values, and defined p95 calculations |
 | Ask a question | Free guided examples or explicit model generation, SQL review, execution, and CSV export |
 | Explore data | Table previews, record counts, and the queryable schema |
 | Import data | Local JSON validation and immutable normalized/Orion snapshots |
@@ -41,6 +45,8 @@ and cached SQL; it does not change another session or rewrite `.env`.
 - **Synthetic SQL lab:** 3 sites, 6 devices, 1,008 reproducible hourly samples.
 - **SolarWinds Orion demo:** 2 simulated sites, 3 devices, 6 recorded averages;
   16 verified reference questions and four unsupported examples.
+- **SolarWinds operations demo:** the week dataset plus 12 alert occurrences,
+  1,171 network records, a fixed snapshot anchor, and 21 verified reference questions.
 - **SolarWinds Orion week demo:** 3 simulated sites, 8 inventory devices,
   1,171 records from 7 devices, intentional gaps, and repeatable spike patterns.
 
@@ -76,6 +82,7 @@ They do not anonymize source data.
 docker compose run --build --rm lab python -m unittest discover -v
 docker compose run --rm lab python evaluate.py
 docker compose run --rm lab python -m tools.verify_orion
+docker compose run --rm lab python -m tools.verify_operations
 docker compose run --rm lab python generate.py --preview "How many devices are monitored?"
 ```
 

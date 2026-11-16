@@ -24,3 +24,5 @@ jobs:
         run: docker run --rm network-sql-assistant:test python -m tools.verify_orion --report /tmp/orion-reference.json
       - name: Check concurrent reads and report publishing
         run: docker run --rm network-sql-assistant:test python -m tools.soak --duration 5 --report /tmp/soak.json
+      - name: Verify alert and network-quality reference questions
+        run: docker run --rm network-sql-assistant:test python -m tools.verify_operations --report /tmp/operations-reference.json
