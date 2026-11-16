@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from network_sql.database import seed
-from network_sql.extensions import OPTIONAL_COLUMNS
+from network_sql.extensions import OPTIONAL_COLUMNS, timestamp
 
 COLUMNS = {
     'sites': {'id', 'name'},
@@ -33,6 +33,15 @@ def validate_schema(path):
             actual = {row[1] for row in db.execute(f'PRAGMA table_info({table})')}
             if kind != ('table',) or actual != columns:
                 raise ValueError(f'Snapshot table {table} must have exactly these columns: {", ".join(sorted(columns))}')
+
+        present={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        extensions=present & set(OPTIONAL_COLUMNS)
+        if extensions:
+            if 'snapshot_context' not in extensions or (('alert_definitions' in extensions)!=('alert_occurrences' in extensions)):
+                raise ValueError('Operational snapshots need snapshot_context and complete alert table pairs.')
+            context=db.execute('SELECT snapshot_at FROM snapshot_context').fetchall()
+            if len(context)!=1: raise ValueError('Operational snapshots need exactly one snapshot timestamp.')
+            timestamp(context[0][0])
 
 
 def database_path():

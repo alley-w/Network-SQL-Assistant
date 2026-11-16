@@ -19,26 +19,36 @@ from network_sql.source import validate_schema
 FIXTURES = Path(__file__).resolve().parents[1] / 'network_sql' / 'fixtures'
 
 
-def run(duration, workers=4):
+def run(duration, workers=4, operational=False):
     deadline = time.monotonic() + duration
-    counters = {'queries':0,'report_reads':0,'report_writes':0,'demo_preparations':0}
+    counters = {'queries':0,'report_reads':0,'report_writes':0,'demo_preparations':0,'operational_queries':0}
     lock = threading.Lock()
     with tempfile.TemporaryDirectory(prefix='network-sql-soak-') as directory:
         root = Path(directory)
         demo, snapshot, report_path = root/'demo.db', root/'orion.db', root/'report.json'
         seed(demo)
-        import_orion(FIXTURES/'orion_nodes_simulated.json',FIXTURES/'orion_history_simulated.json',snapshot,simulated=True)
+        if operational:
+            from network_sql.operations_demo import create_snapshot
+            create_snapshot(snapshot)
+        else:
+            import_orion(FIXTURES/'orion_nodes_simulated.json',FIXTURES/'orion_history_simulated.json',snapshot,simulated=True)
         original = snapshot.read_bytes()
         report = {'total':1,'passed':1,'accuracy':1.0,'results':[{'question':'Count devices','status':'pass'}]}
         write_report(report_path,report)
         def reader(index):
             rng = random.Random(index)
             while time.monotonic()<deadline:
-                path, expected = (snapshot,3) if rng.randrange(2) else (demo,6)
+                path, expected = (snapshot,8 if operational else 3) if rng.randrange(2) else (demo,6)
                 validate_schema(path)
                 actual = execute_query(path,'SELECT COUNT(*) FROM devices')['rows'][0][0]
                 if actual != expected:
                     raise AssertionError(f'Wrong inventory count: {actual}, expected {expected}')
+                if operational and path==snapshot:
+                    from network_sql.operations_reporting import alert_summary,quality_summary
+                    alerts=alert_summary(path);quality=quality_summary(path)
+                    if (alerts['open_alerts'],alerts['unacknowledged'],quality['records'],quality['response_records'])!=(3,2,1171,1169):
+                        raise AssertionError('Operational lifecycle or missing-response counts changed')
+                    with lock: counters['operational_queries']+=2
                 loaded = load_report(report_path)
                 if loaded['passed'] != 1:
                     raise AssertionError('A partial or inconsistent report was observed')
@@ -62,7 +72,7 @@ def run(duration, workers=4):
                 future.result()
         if snapshot.read_bytes()!=original:
             raise AssertionError('Read-only Orion snapshot changed during the soak test')
-    return {'status':'passed','duration_seconds':duration,'workers':workers,**counters,
+    return {'status':'passed','duration_seconds':duration,'workers':workers,'operational':operational,**counters,
             'scope':'Concurrent service reads, demo setup, and atomic report publishing; no model calls or live Orion access.'}
 
 
@@ -71,10 +81,11 @@ def main():
     parser.add_argument('--duration',type=int,default=60)
     parser.add_argument('--workers',type=int,default=4)
     parser.add_argument('--report',type=Path,default=Path('data/soak-report.json'))
+    parser.add_argument('--operational',action='store_true',help='Also verify operational alert and network-quality summaries')
     args=parser.parse_args()
     if not 1<=args.duration<=3600 or not 1<=args.workers<=8:
         parser.error('Use 1–3600 seconds and 1–8 reader workers.')
-    result=run(args.duration,args.workers)
+    result=run(args.duration,args.workers,args.operational)
     args.report.parent.mkdir(parents=True,exist_ok=True)
     args.report.write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result),flush=True)

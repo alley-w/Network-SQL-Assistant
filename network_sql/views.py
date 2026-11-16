@@ -24,12 +24,18 @@ def explore_data():
     for column, label, count in zip(st.columns(3), ("Sites", "Devices", "Samples"), counts):
         column.metric(label, count)
     st.info("A sample is a measurement, not an outage. Interface bandwidth and downtime are not recorded.")
-    table = st.selectbox("Table", ["sites", "devices", "device_metrics"])
     queries = {
         "sites": "SELECT * FROM sites ORDER BY id LIMIT 20",
         "devices": "SELECT * FROM devices ORDER BY id LIMIT 20",
         "device_metrics": "SELECT * FROM device_metrics ORDER BY collected_at, device_id LIMIT 20",
+        "snapshot_context": "SELECT * FROM snapshot_context LIMIT 1",
+        "network_metrics": "SELECT * FROM network_metrics ORDER BY collected_at, device_id LIMIT 20",
+        "alert_definitions": "SELECT * FROM alert_definitions ORDER BY id LIMIT 20",
+        "alert_occurrences": "SELECT * FROM alert_occurrences ORDER BY triggered_at, id LIMIT 20",
     }
+    with closing(read_only_connection(path)) as db:
+        present={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    table = st.selectbox("Table", [name for name in queries if name in present])
     result = execute_query(path, queries[table])
     st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
     st.caption("Preview: up to 20 rows, ordered by identifier or timestamp.")

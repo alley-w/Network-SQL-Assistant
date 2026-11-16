@@ -24,13 +24,14 @@ class OperationalContractTests(unittest.TestCase):
                 execute_query(path,'DELETE FROM alert_occurrences')
 
     def test_bad_lifecycle_future_dates_references_and_measurements_do_not_publish(self):
-        for mutation in ['future','ack_before_trigger','unknown_device','loss','zero_latency','missing_context']:
+        for mutation in ['future','ack_before_trigger','unknown_device','loss','zero_latency','missing_context','future_cpu']:
             data=payload()
             if mutation=='future': data['alert_occurrences'][0]['triggered_at']='2027-01-01 00:00:00'
             if mutation=='ack_before_trigger': data['alert_occurrences'][0]['acknowledged_at']='2026-01-01 00:00:00'
             if mutation=='unknown_device': data['alert_occurrences'][0]['device_id']=999
             if mutation=='loss': data['network_metrics'][0]['packet_loss_pct']=101
             if mutation=='zero_latency': data['network_metrics'][0].update(packet_loss_pct=100,response_ms=0)
+            if mutation=='future_cpu': data['device_metrics'][0]['collected_at']='2027-01-01 00:00:00'
             if mutation=='missing_context': del data['snapshot_context']
             with tempfile.TemporaryDirectory() as directory:
                 source,target=Path(directory)/'export.json',Path(directory)/'snapshot.db'
@@ -64,16 +65,18 @@ class OperationalQueryTests(unittest.TestCase):
         from network_sql.operations_reporting import quality_summary,quality_history
         values=quality_summary(self.path)
         self.assertEqual(values['records'],1171)
+        self.assertEqual(values['p95_response_ms'],24)
         self.assertEqual(values['response_records'],1169)
         self.assertEqual((values['slow_records'],values['loss_records']),(3,4))
         values=quality_summary(self.path,device_id=202,start='2026-11-03 22:00:00',end='2026-11-03 23:00:00')
         self.assertEqual(values['records'],1)
         self.assertIsNone(values['mean_response_ms'])
+        self.assertIsNone(values['p95_response_ms'])
         self.assertEqual(values['mean_loss_pct'],100)
         self.assertTrue(quality_history(self.path)['truncated'])
 
     def test_reference_questions_are_independently_verified(self):
         from tools.verify_operations import verify
         report=verify(Path(self.directory.name)/'report.json')
-        self.assertEqual((report['passed'],report['total']),(20,20))
+        self.assertEqual((report['passed'],report['total']),(21,21))
         self.assertEqual(report['unsupported_cases_not_tested'],4)

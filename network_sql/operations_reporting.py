@@ -73,7 +73,14 @@ def quality_summary(path,*,response_threshold=100,loss_threshold=5,**options):
         COALESCE(SUM(CASE WHEN m.packet_loss_pct>? THEN 1 ELSE 0 END),0) AS loss_records,
         MIN(m.collected_at) AS first_record,MAX(m.collected_at) AS last_record
         FROM network_metrics m JOIN devices d ON d.id=m.device_id'''+where,parameters=[response_threshold,loss_threshold,*params])
-    return dict(zip(result['columns'],result['rows'][0]))
+    summary=dict(zip(result['columns'],result['rows'][0]))
+    percentile_where=where+(' AND ' if where else ' WHERE ')+'m.response_ms IS NOT NULL'
+    percentile=execute_query(path,"""WITH ranked AS (
+        SELECT m.response_ms,ROW_NUMBER() OVER (ORDER BY m.response_ms) AS position,COUNT(*) OVER () AS total
+        FROM network_metrics m JOIN devices d ON d.id=m.device_id"""+percentile_where+
+        ') SELECT MIN(response_ms) FROM ranked WHERE position>=0.95*total',parameters=params)
+    summary['p95_response_ms']=percentile['rows'][0][0]
+    return summary
 
 
 def quality_history(path,**options):

@@ -50,6 +50,9 @@ def validate_extensions(payload):
     if len(payload['snapshot_context'])!=1:
         raise ValueError('Exactly one snapshot_context record is required.')
     as_of=timestamp(payload['snapshot_context'][0]['snapshot_at'])
+    for row in payload.get('device_metrics',[]):
+        if isinstance(row,dict) and timestamp(row.get('collected_at'))>as_of:
+            raise ValueError('CPU/memory history extends past the snapshot timestamp.')
     for table in present:
         for row in payload[table]:
             for key,value in row.items():

@@ -25,7 +25,6 @@ def import_snapshot(source, destination, *, provenance=None):
     payload = json.loads(source.read_text())
     if not isinstance(payload, dict) or not set(COLUMNS) <= set(payload) or set(payload) - set(COLUMNS) - set(OPTIONAL_COLUMNS):
         raise ValueError('Export must contain sites, devices, and device_metrics arrays.')
-    validate_extensions(payload)
     for table, columns in COLUMNS.items():
         rows = payload[table]
         if not isinstance(rows, list) or (not rows and table != 'device_metrics'):
@@ -49,6 +48,7 @@ def import_snapshot(source, destination, *, provenance=None):
                         raise ValueError
                 except ValueError:
                     raise ValueError('collected_at must be an explicit UTC timestamp: YYYY-MM-DD HH:MM:SS.') from None
+    validate_extensions(payload)
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Build privately, then publish without overwriting an existing database.
     with tempfile.TemporaryDirectory(dir=destination.parent) as directory:

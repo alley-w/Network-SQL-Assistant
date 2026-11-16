@@ -48,7 +48,7 @@ def alert_analysis():
     trends=queries.alert_trends(path,**options)
     if trends['rows']:
         st.subheader('Triggers by UTC date')
-        st.bar_chart(frame(trends),x='utc_date',y='triggers')
+        st.altair_chart(trigger_chart(frame(trends)),width='stretch')
     result=queries.alerts(path,**options)
     if not result['rows']:
         st.info('No alert occurrences match these filters.')
@@ -73,7 +73,8 @@ def alert_analysis():
 
 def network_quality():
     path=current_database()
-    st.title('Response time and packet loss')
+    st.title('Network quality')
+    st.write('Analyze recorded response times and packet loss by site, device, and UTC date.')
     st.caption(current_caption())
     if not queries.supports(path,'network_metrics'):
         st.info('This dataset has no network-quality measurements. Select SolarWinds operations demo, or import an operational snapshot.')
@@ -106,6 +107,8 @@ def network_quality():
     b.metric('Mean recorded response',f"{summary['mean_response_ms']:.2f} ms" if summary['mean_response_ms'] is not None else '—')
     c.metric(f'Records above {response} ms',summary['slow_records'])
     d.metric(f'Records above {loss}% loss',summary['loss_records'])
+    st.metric('p95 of recorded response averages',f"{summary['p95_response_ms']:.2f} ms" if summary['p95_response_ms'] is not None else '—')
+    st.caption('p95 uses the nearest-rank method over known exported response averages, not individual packets or web requests.')
     unknown=summary['records']-summary['response_records']
     st.caption(f"{unknown} records have unknown response time; these are excluded from the response mean, not treated as zero. Means are unweighted across records.")
     st.info('Packet loss and sparse polls do not define exact downtime, SLA availability, or application response time. Recorded response times are monitoring measurements, not web-request latency.')
@@ -117,8 +120,20 @@ def network_quality():
     data=data.sort_values(['collected_at','hostname'])
     metric=st.radio('Measurement',['Response time','Packet loss'],horizontal=True,key='quality_metric')
     column,unit=('response_ms','ms') if metric=='Response time' else ('packet_loss_pct','%')
-    st.altair_chart(history_chart(data,column,metric,unit=unit),width='stretch')
+    connect=st.checkbox('Connect recorded points',value=False,key='quality_connect',help='Connecting lines are visual guides only; missing intervals remain unknown.')
+    st.altair_chart(history_chart(data,column,metric,unit=unit,connect=connect),width='stretch')
     st.caption('UTC timestamps. Null response times remain missing values; lines are not evidence about unobserved intervals.')
     st.dataframe(data,hide_index=True)
     export=data.copy();export['collected_at']=export['collected_at'].dt.strftime('%Y-%m-%d %H:%M:%S')
     st.download_button('Download displayed network records',csv_text({'columns':list(export.columns),'rows':export.values.tolist()}),'network-quality-utc.csv','text/csv')
+
+
+def trigger_chart(data):
+    import altair as alt
+    data=data.copy()
+    data['day']=pd.to_datetime(data['utc_date'],utc=True)
+    return alt.Chart(data).mark_bar().encode(
+        x=alt.X('day:T',title='Trigger date (UTC)',scale=alt.Scale(type='utc'),axis=alt.Axis(format='%b %d')),
+        y=alt.Y('triggers:Q',title='Recorded triggers',axis=alt.Axis(tickMinStep=1)),
+        tooltip=[alt.Tooltip('utc_date:N',title='UTC date'),alt.Tooltip('triggers:Q',title='Recorded triggers')],
+    ).properties(height=250)

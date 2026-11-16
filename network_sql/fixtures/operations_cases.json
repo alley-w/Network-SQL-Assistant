@@ -298,6 +298,16 @@
     ]
   },
   {
+    "id": "response_p95",
+    "question": "What is the nearest-rank 95th percentile of the exported response-time averages in milliseconds, excluding unknown values?",
+    "sql": "WITH ranked AS (SELECT response_ms,ROW_NUMBER() OVER (ORDER BY response_ms) AS position,COUNT(*) OVER () AS total FROM network_metrics WHERE response_ms IS NOT NULL) SELECT MIN(response_ms) FROM ranked WHERE position>=0.95*total",
+    "expected_rows": [
+      [
+        24.0
+      ]
+    ]
+  },
+  {
     "id": "root_cause",
     "question": "What caused the high response time alerts?",
     "expected_status": "unsupported"
