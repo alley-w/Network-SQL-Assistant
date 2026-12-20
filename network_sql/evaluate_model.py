@@ -21,20 +21,28 @@ def evaluate_cases(path, cases, generate=generate_sql):
     results = []
     for case in cases:
         started = time.monotonic()
-        unsupported = case.get("expected_status") == "unsupported"
-        result = {"id": case["id"], "question": case["question"],
-                  "expected_status": "unsupported" if unsupported else "rows"}
-        if not unsupported:
+        expected = case.get("expected_status", "rows")
+        if expected not in {"rows", "unsupported", "clarification"}:
+            raise ValueError(f"Unknown expected_status for {case['id']}: {expected}")
+        result = {"id": case["id"], "question": case["question"], "expected_status": expected}
+        if expected == "rows":
             result["expected_rows"] = case["expected_rows"]
         try:
             with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
                 messages = build_messages(db, case["question"], case.get("reference_date"))
         except ClarificationRequired as error:
-            result.update(status="pass" if unsupported else "wrong_abstention",
+            result.update(status="pass" if expected in {"unsupported", "clarification"} else "wrong_abstention",
                           decision_source="application", clarification=str(error),
                           latency_seconds=round(time.monotonic() - started, 3))
             results.append(result)
             print(f"{result['status'].upper()} {case['id']} (application clarification)", flush=True)
+            continue
+        if expected == "clarification":
+            # A missing application guard is a failure even if a model would refuse.
+            result.update(status="missed_clarification", decision_source="application",
+                          latency_seconds=round(time.monotonic() - started, 3))
+            results.append(result)
+            print(f"MISSED_CLARIFICATION {case['id']}", flush=True)
             continue
         result["decision_source"] = "model"
         result["prompt_sha256"] = hashlib.sha256(json.dumps(messages, sort_keys=True).encode()).hexdigest()
@@ -44,8 +52,8 @@ def evaluate_cases(path, cases, generate=generate_sql):
         except ValueError as error:
             result.update(status="generation_error", error=str(error))
         else:
-            if unsupported or sql.strip() == "UNSUPPORTED":
-                result["status"] = "pass" if unsupported and sql.strip() == "UNSUPPORTED" else "wrong_abstention"
+            if expected == "unsupported" or sql.strip() == "UNSUPPORTED":
+                result["status"] = "pass" if expected == "unsupported" and sql.strip() == "UNSUPPORTED" else "wrong_abstention"
                 result["latency_seconds"] = round(time.monotonic() - started, 3)
                 results.append(result)
                 print(f"{result['status'].upper()} {case['id']} ({result['latency_seconds']}s)", flush=True)
@@ -62,7 +70,10 @@ def evaluate_cases(path, cases, generate=generate_sql):
         print(f"{result['status'].upper()} {case['id']} ({result['latency_seconds']}s)", flush=True)
     passed = sum(result["status"] == "pass" for result in results)
     categories = {}
-    for expected in ("rows", "unsupported"):
+    kinds = ["rows", "unsupported"]
+    if any(r["expected_status"] == "clarification" for r in results):
+        kinds.append("clarification")
+    for expected in kinds:
         group = [r for r in results if r["expected_status"] == expected]
         categories[expected] = {"total": len(group), "passed": sum(r["status"] == "pass" for r in group)}
     return {"total": len(results), "passed": passed, "categories": categories,
@@ -74,7 +85,7 @@ def main():
     parser.add_argument("--report", default="data/model-evaluation.json")
     parser.add_argument("--cases", default=str(Path(__file__).parent / "fixtures" / "examples.json"))
     parser.add_argument("--database", help="Existing normalized snapshot; opened read-only")
-    parser.add_argument("--reference-only", action="store_true", help="Check reference SQL without model calls; does not measure model accuracy")
+    parser.add_argument("--reference-only", action="store_true", help="Check reference SQL and explicit application clarifications without model calls")
     args = parser.parse_args()
     cases_file = Path(args.cases)
     cases = json.loads(cases_file.read_text())
@@ -85,16 +96,20 @@ def main():
     skipped = 0
     selected = cases
     if args.reference_only:
-        selected = [case for case in cases if "sql" in case and case.get("expected_status") != "unsupported"]
+        selected = [case for case in cases if case.get("expected_status") == "clarification"
+                    or ("sql" in case and case.get("expected_status", "rows") == "rows")]
         skipped = len(cases) - len(selected)
         if not selected:
-            parser.error("No answerable reference SQL cases are available")
-        print(f"Checking {len(selected)} reference SQL queries; {skipped} unsupported cases are not tested. No model calls.")
+            parser.error("No reference SQL or application clarification cases are available")
+        clarifications = sum(c.get("expected_status") == "clarification" for c in selected)
+        detail = f" and {clarifications} application clarification cases" if clarifications else ""
+        print(f"Checking {len(selected) - clarifications} reference SQL queries{detail}; "
+              f"{skipped} cases are not tested. No model calls.")
     else:
         print(f"Evaluating {len(cases)} questions; at most one model request per question.", flush=True)
     def run(path):
         if args.reference_only:
-            responses = iter(case["sql"] for case in selected)
+            responses = iter(case["sql"] for case in selected if case.get("expected_status", "rows") == "rows")
             return evaluate_cases(path, selected, generate=lambda messages: next(responses))
         return evaluate_cases(path, selected)
     if args.database:
@@ -111,14 +126,15 @@ def main():
     mode = "reference_sql" if args.reference_only else "model"
     if args.reference_only:
         for result in report["results"]:
-            result["decision_source"] = "reference_sql"
+            if result["decision_source"] == "model":
+                result["decision_source"] = "reference_sql"
     report.update(evaluation_mode=mode, unsupported_cases_not_tested=skipped,
                   database_source="explicit_snapshot" if args.database else "synthetic_demo")
     report.update(created_at=datetime.now(timezone.utc).isoformat(),
                   model=None if args.reference_only else os.environ["LLM_MODEL"],
                   dataset_sha256=hashlib.sha256(cases_file.read_bytes()).hexdigest(),
                   cases_file=cases_file.name,
-                  scope=("Reference SQL verification only; no model accuracy or unsupported-request handling measured." if args.reference_only else "Development-question evaluation on a selected dataset; not production accuracy."))
+                  scope=("Offline verification of reference SQL and any explicit application clarification cases; no model behavior measured." if args.reference_only else "Development-question evaluation on a selected dataset; not production accuracy."))
     destination = Path(args.report)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(report, indent=2) + "\n")

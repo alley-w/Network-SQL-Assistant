@@ -1,7 +1,10 @@
 import tempfile
+import subprocess
+import sys
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from network_sql.database import seed
 from network_sql.evaluate_model import evaluate_cases
@@ -42,6 +45,41 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual([r["status"] for r in report["results"]], ["pass", "wrong_result", "execution_error", "wrong_result"])
             self.assertEqual(report["accuracy"], 0.25)
             self.assertTrue(report["results"][3]["truncated"])
+
+    def test_round_two_through_cli_without_model(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "report.json"
+            result = subprocess.run(
+                [sys.executable, "evaluate_model.py", "--cases",
+                 "network_sql/fixtures/evaluation_round2.json", "--reference-only",
+                 "--report", str(destination)],
+                cwd=root, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            report = json.loads(destination.read_text())
+            self.assertIsNone(report["model"])
+            self.assertEqual(report["passed"], 14)
+            self.assertEqual(report["total"], 14)
+            self.assertEqual(report["unsupported_cases_not_tested"], 4)
+            self.assertEqual(report["categories"]["rows"], {"total": 12, "passed": 12})
+            self.assertEqual(report["categories"]["clarification"], {"total": 2, "passed": 2})
+            sources = {row["decision_source"] for row in report["results"]}
+            self.assertEqual(sources, {"reference_sql", "application"})
+
+    def test_clarification_does_not_use_model_refusal_as_fallback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "db"
+            seed(path)
+            model = Mock(side_effect=AssertionError("Application should never call the model here"))
+            cases = [
+                {"id": "needs_date", "question": "CPU yesterday?", "expected_status": "clarification"},
+                {"id": "guard_missed", "question": "Count devices", "expected_status": "clarification"},
+            ]
+            report = evaluate_cases(path, cases, model)
+            model.assert_not_called()
+            self.assertEqual([row["status"] for row in report["results"]], ["pass", "missed_clarification"])
+            self.assertEqual(report["categories"]["clarification"], {"total": 2, "passed": 1})
 
     def test_generation_failure_is_recorded(self):
         def fail(messages):

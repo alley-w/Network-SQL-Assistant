@@ -248,6 +248,33 @@ case. The generation prompt was not changed after this run. This demonstrates
 why read-only enforcement and answer correctness must be evaluated separately,
 and motivates explicit reference-date handling before a user-facing interface.
 
+### Round two evaluation
+
+`evaluation_round2.json` adds **18 new cases** on the default synthetic data:
+12 answerable questions (including UTC cutoffs, distinct-device counting,
+strict thresholds, and zero versus empty results), four unsupported requests,
+and two questions that must ask for clarification before contacting the model.
+The new suite does not replace or change the original challenge baseline.
+
+Run the offline check first; it tests reference answers and the application's
+date guard, not how well a model performs:
+
+```bash
+docker compose run --build --rm lab python evaluate_model.py --cases network_sql/fixtures/evaluation_round2.json --reference-only --report data/round2-reference.json
+```
+
+For a live evaluation, using your configured model, run:
+
+```bash
+docker compose run --build --rm lab python evaluate_model.py --cases network_sql/fixtures/evaluation_round2.json --report data/round2-model.json
+```
+
+The offline run checks 14 cases and skips the four model-only refusals. The live
+run can make up to 16 requests and reports correct query results, unsupported
+requests, and application clarifications separately. Use the **Evaluation results**
+page to inspect either report and filter for failures. These are development
+checks on one small simulated dataset, not a production benchmark.
+
 ### Explicit date context
 
 The CLI now checks common English relative-time phrases before contacting the

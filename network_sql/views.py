@@ -47,6 +47,8 @@ def evaluation_results():
         "Challenge baseline": ROOT / "benchmarks" / "challenge-baseline.json",
         "Latest development run": Path("data/model-evaluation.json"),
         "Latest challenge run": Path("data/challenge-evaluation.json"),
+        "Round two offline checks": Path("data/round2-reference.json"),
+        "Round two model evaluation": Path("data/round2-model.json"),
         "Orion reference checks": Path("data/orion-reference.json"),
         "Orion model evaluation": Path("data/orion-model-evaluation.json"),
     }
@@ -66,6 +68,15 @@ def evaluation_results():
         return
     st.caption("Evaluation mode: " + report.get("evaluation_mode", "historical model run"))
     st.metric("Questions passed", f"{passed}/{total}")
+    categories = report.get("categories") or {}
+    labels = {"rows": "Correct query results", "unsupported": "Correct refusals",
+              "clarification": "Application clarifications"}
+    for key, label in labels.items():
+        category = categories.get(key)
+        if category and category.get("total"):
+            st.caption(f"{label}: {category['passed']}/{category['total']}")
+    if report.get("unsupported_cases_not_tested"):
+        st.caption(f"Excluded from this offline run: {report['unsupported_cases_not_tested']} cases.")
     st.caption(f"Model: {report.get('model', 'unspecified')} · Recorded: {report.get('created_at', 'unspecified')}")
     st.info(report.get("scope", "Results on a small synthetic dataset; not a production accuracy estimate."))
     failures_only = st.checkbox("Show failed questions only")
