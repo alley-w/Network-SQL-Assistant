@@ -8,14 +8,26 @@ import pandas as pd
 import streamlit as st
 
 from network_sql.executor import execute_query
+from network_sql.catalog import describe, quote
 from network_sql.source import database_path, dataset_caption
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def explore_data():
-    path = database_path()
+def explore_data(source=None):
     st.title("Explore data")
+    if source and source.kind != "network":
+        st.caption(source.caption)
+        st.write("Choose a table to preview up to 20 rows. No model request is made.")
+        table = st.selectbox("Table", list(source.catalog))
+        st.code(describe(source.catalog, list(source.catalog)), language="text")
+        try:
+            result = source.execute(f"SELECT * FROM {quote(table)} LIMIT 20", [table])
+            st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
+        except (ValueError, sqlite3.Error) as error:
+            st.warning(str(error))
+        return
+    path = database_path()
     st.write("Each site has devices; each device has hourly CPU and memory samples.")
     st.caption(dataset_caption())
     counts = execute_query(path, "SELECT (SELECT COUNT(*) FROM sites), (SELECT COUNT(*) FROM devices), (SELECT COUNT(*) FROM device_metrics)")["rows"][0]
@@ -42,6 +54,15 @@ def evaluation_results():
     st.title("Evaluation results")
     st.write("Inspect saved reports, including generated SQL and questions that failed.")
     st.caption("Viewing reports makes no model requests. Baselines are historical runs on small synthetic datasets.")
+    comparison = Path("data/querylens-evaluation.json")
+    if comparison.is_file():
+        if st.toggle("Show QueryLens Olist retrieval comparison"):
+            try:
+                data = json.loads(comparison.read_text())
+                st.caption(f"{data['total']} development prompts. Two phrasings per reference query. Offline model only.")
+                st.dataframe(pd.DataFrame(data["scores"])[["label", "complete", "correct"]], hide_index=True)
+            except (OSError, ValueError, KeyError, TypeError):
+                st.warning("Could not read the QueryLens report.")
     candidates = {
         "Development baseline": ROOT / "benchmarks" / "baseline.json",
         "Challenge baseline": ROOT / "benchmarks" / "challenge-baseline.json",

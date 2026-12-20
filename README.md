@@ -1,17 +1,70 @@
 # Network SQL Assistant
 
-A learning project toward a text-to-SQL assistant for network monitoring.
-Current features: a Docker-based SQL lab, reference-query evaluation, and a
-configurable SQL-generation CLI. A live model connection still requires setup.
-A local browser interface supports question entry, optional UTC reference dates,
-SQL review, restricted execution, and CSV downloads. Interface utilization and
-outage data are future work.
-SQLBot is an architectural reference; this starter contains no copied SQLBot code.
+Ask questions about network monitoring data, an Olist e-commerce snapshot or a custom SQLite or PostgreSQL database. The Streamlit app and CLI share schema discovery, SQL generation and restricted execution. Network monitoring remains the default, including SolarWinds Orion snapshot support.
+
+## Choose a database
+
+| Source | How to enable it | How questions become SQL |
+| --- | --- | --- |
+| Network monitoring | Default demo or `NETWORK_DB_PATH` | Configured model with network metric definitions and UTC rules |
+| Olist | Import the Kaggle ZIP below | Local QueryLens classifier or configured model |
+| Custom SQLite | Set `ASSISTANT_SQLITE_PATH` or use CLI `--sqlite FILE` | Configured model with discovered tables, columns and join keys |
+| PostgreSQL | Set `ASSISTANT_POSTGRES_DSN` and optionally `ASSISTANT_PG_SCHEMA` | Configured model with PostgreSQL syntax and a single reporting schema |
+
+Run `docker compose up --build -d web`, open [the workspace](http://localhost:8501) and choose **Database** in the sidebar. Explore the schema, generate SQL, review the retrieved tables and joins, then run the query. Results include CSV export and a chart when there is one unique label column and one numeric measure. Changing databases clears prior SQL, results and follow-up context.
+
+### Connect an existing database
+
+Copy `.env.example` to `.env` and configure the existing OpenAI-compatible model settings. Docker mounts the ignored `sources/` directory read-only at `/sources`. Place an offline SQLite snapshot in that directory and set `ASSISTANT_SQLITE_PATH=/sources/shop.db`. Keep `NETWORK_DB_PATH` for normalized network snapshots only.
+
+For PostgreSQL, use a dedicated non-owner reporting login with CONNECT, schema USAGE and SELECT only on intended tables. Use the server's TLS options and configure the DSN only on the server. A typical configuration looks like this.
+
+```dotenv
+ASSISTANT_POSTGRES_DSN=postgresql://report_reader@db.example.com:5432/analytics?sslmode=verify-full
+ASSISTANT_PG_SCHEMA=reporting
+```
+
+The optional `ASSISTANT_TABLES` setting is a comma-separated list of exact table names. It applies to both custom sources, so use matching configurations or separate deployments when their allowlists differ. Blank includes all readable application tables in the selected source. The explorer shows rows from these tables locally. The provider receives the question and the selected schema, including names and types. Credentials and row samples are excluded from the generated prompt.
+
+Preview a custom prompt without credentials or a model call, then try a configured provider. The CLI executes generated SQL only with `--execute`.
+
+```sh
+docker compose run --rm lab python generate.py --sqlite /sources/shop.db --preview "Total orders by customer city"
+docker compose run --rm lab python generate.py --source postgres --retrieval graph "Which regions have the highest receipts?"
+```
+
+**Retrieval modes.** The default `graph` strategy ranks up to three matching tables with BM25 over table and column names, then adds tables along foreign-key paths. Use `ranked` to omit graph expansion or `full` for all permitted tables. Small schemas and questions with no keyword match fall back to the full allowed catalog. Prompts over 48,000 schema characters are refused. Execution is restricted to the selected tables. Missing foreign keys, unfamiliar abbreviations and ambiguous metrics can still produce wrong SQL. Add business definitions before relying on domain-specific calculations.
+
+**Scope.** Custom connections support ordinary SQLite tables and readable PostgreSQL tables in one schema. Views, arbitrary functions, cross-database joins and other engines need additional support. PostgreSQL uses SQLGlot validation, schema qualification, a read-only transaction, short timeouts and a 100-row result cap. Use database permissions and trusted reporting schemas as the access boundary. The web app is for local use and has no authentication.
+
+### Try QueryLens without an API key
+
+Download the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) as `sources/olist.zip`. The database and original ZIP stay outside Git. The adapted snapshot is covered by [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+```sh
+docker compose run --build --rm lab python querylens/prepare.py /sources/olist.zip
+docker compose run --rm lab python generate.py --source olist --offline --execute "Monthly revenue in 2017"
+docker compose run --rm lab node querylens/evaluate.mjs --save
+```
+
+The import creates `data/olist.db` in the shared volume and refuses to overwrite an existing snapshot. It selects 96,470 delivered orders through August 2018, remaps IDs, translates categories and averages reviews per order. Revenue excludes freight. Refresh the app and select **Olist · QueryLens**. Try “Monthly revenue in 2017” followed by “What about 2018?” The offline model is specific to Olist. Its ten metrics and limited grammar do not transfer to arbitrary databases.
+
+The original QueryLens planner uses a TF-IDF classifier, latent semantic indexing, BM25, graph traversal and metric catalog repair. Its SQL goes through the same restricted SQLite executor as the other sources. The comparison is available under **Evaluation results** after saving a report. The 80 development prompts represent 40 reference queries in two phrasings. These results measure the local Olist pipeline only. To retrain the included model, use Python 3.12 with scikit-learn 1.8.0 and run `python querylens/train.py`. The offline planner requires Node 24, included in Docker.
+
+### Test the database adapters
+
+`python -m unittest discover -v` runs the offline tests with the installed requirements. For an optional disposable PostgreSQL integration test on a supported Linux host, install `pgserver==0.1.4` and run `TEST_EMBEDDED_POSTGRES=1 python -m unittest tests.test_postgres -v`. This test provisions its own reporting role and never uses an existing database. The Olist integration check runs when its local snapshot exists.
+
+SQLBot is an architectural reference. The application contains no copied SQLBot code.
 
 ## Project structure
 
 ```text
+querylens/             # Offline Olist planner, training and reference comparisons
 network_sql/
+  workspace.py         # Source selection, prompts and execution routing
+  catalog.py           # SQLite discovery, ranking and foreign-key traversal
+  postgres.py          # PostgreSQL discovery and restricted execution
   database.py          # Schema and synthetic seed data
   dates.py             # Deterministic date clarification
   llm.py               # Prompt construction and model HTTP client
@@ -29,7 +82,7 @@ app.py, ui.py, ...      # Small entry points; existing commands still work
 ```
 
 The UI and CLI share the same package code. Model calls live in `llm.py`;
-SQL permissions and resource limits live in `executor.py`. Evaluations import
+SQLite restrictions live in `executor.py` and PostgreSQL restrictions in `postgres.py`. Evaluations import
 these same components. Keep framework code in the UI so it does not become a
 dependency of the database or executor.
 
@@ -55,8 +108,7 @@ volume, with failed-question filtering. These pages make no model calls.
 
 On Ask a question, enter a question, optionally select a UTC reference
 date, and click **Generate SQL**. Review the SQL and resolved question, then click
-**Run query**. Changing the question or date clears the prior answer. Generation
-makes a paid model call; running the generated SQL or downloading results does
+**Run query**. Changing the question or date clears the prior answer. Generation with a hosted provider can incur a charge; running the generated SQL or downloading results does
 not call the model again. An empty result, API failure, unsupported question, and
 blocked query are shown separately. CSV downloads contain only displayed rows.
 
@@ -129,7 +181,7 @@ docker compose run --build --rm lab python generate.py --execute "Which devices 
 ```
 
 `network_sql/executor.py` opens a new read-only connection, enables query-only mode, and uses
-SQLite's authorizer to allow SELECT, reads of the three application tables, and
+SQLite's authorizer to allow SELECT, reads of the three network tables in monitoring mode, and
 an explicit list of reporting functions. Other actions are denied, including
 writes, schema changes, PRAGMA, ATTACH, extension loading, and metadata reads.
 SQLite rejects multiple statements; nonrecursive read CTEs are supported.
