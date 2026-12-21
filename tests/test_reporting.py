@@ -1,4 +1,6 @@
 """Reporting policy tests and opt-in checks against disposable CI servers."""
+from contextlib import redirect_stdout
+import io
 import os
 import unittest
 from unittest.mock import patch
@@ -67,6 +69,20 @@ class ReportingServerTests(unittest.TestCase):
             JOIN regions r ON r.id=s.region_id GROUP BY r.name
         """, tables)
         self.assertEqual(result["rows"], [["North", 120]])
+
+    def test_cli_review_and_execute(self):
+        from network_sql.generate import main
+        args = ["generate.py", "--source", self.source.kind, "How many shops?"]
+        sql = "SELECT COUNT(*) AS total FROM shops"
+        with patch("network_sql.generate.generate_sql", return_value=sql) as generate:
+            for execute in (False, True):
+                output = io.StringIO()
+                with patch("sys.argv", args + (["--execute"] if execute else [])), redirect_stdout(output):
+                    self.assertEqual(main(), 0)
+                self.assertIn(sql, output.getvalue())
+                self.assertEqual('"rows"' in output.getvalue(), execute)
+            prompt = generate.call_args.args[0][0]["content"]
+            self.assertIn("TOP (100)" if self.source.dialect == "tsql" else "backticks", prompt)
 
     def test_cap_and_column_failure(self):
         result = self.source.execute("SELECT id FROM receipts ORDER BY id")

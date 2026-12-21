@@ -4,6 +4,7 @@ import os
 import secrets
 import subprocess
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -50,12 +51,23 @@ def sqlserver():
     pyodbc.pooling = False
     driver = next(d for d in reversed(pyodbc.drivers()) if d.startswith("ODBC Driver ") and d.endswith(" for SQL Server"))
     instance = "QueryLens" + secrets.token_hex(5)
-    subprocess.run(["sqllocaldb", "create", instance, "-s"], check=True)
+    subprocess.run(["sqllocaldb", "create", instance], check=True)
     connstr = (f"DRIVER={{{driver}}};SERVER=(localdb)\\{instance};Trusted_Connection=yes;"
                "TrustServerCertificate=yes;DATABASE=")
     real_connect = pyodbc.connect
     try:
-        with closing(real_connect(connstr + "master", autocommit=True)) as admin:
+        # A freshly created instance can fail its first startup on hosted Windows.
+        # Wait for a real connection. Never retry the tests or their assertions.
+        for attempt in range(3):
+            try:
+                subprocess.run(["sqllocaldb", "start", instance], check=True, timeout=45)
+                master = real_connect(connstr + "master", autocommit=True, timeout=5)
+                break
+            except (subprocess.SubprocessError, pyodbc.OperationalError):
+                if attempt == 2:
+                    raise
+                time.sleep(3)
+        with closing(master) as admin:
             admin.execute("CREATE DATABASE querylens")
         with closing(real_connect(connstr + "querylens", autocommit=True)) as admin:
             seed(admin.cursor())
