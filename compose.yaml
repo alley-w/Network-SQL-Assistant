@@ -4,12 +4,24 @@ services:
     stdin_open: true
     tty: true
     environment:
+      ASSISTANT_SQLITE_PATH: ${ASSISTANT_SQLITE_PATH:-}
+      ASSISTANT_POSTGRES_DSN: ${ASSISTANT_POSTGRES_DSN:-}
+      ASSISTANT_PG_SCHEMA: ${ASSISTANT_PG_SCHEMA:-public}
+      ASSISTANT_MYSQL_DSN: ${ASSISTANT_MYSQL_DSN:-}
+      ASSISTANT_MYSQL_CA: ${ASSISTANT_MYSQL_CA:-}
+      ASSISTANT_TSQL_ODBC: ${ASSISTANT_TSQL_ODBC:-}
+      ASSISTANT_TSQL_SCHEMA: ${ASSISTANT_TSQL_SCHEMA:-dbo}
+      ASSISTANT_MYSQL_DDL: ${ASSISTANT_MYSQL_DDL:-}
+      ASSISTANT_TSQL_DDL: ${ASSISTANT_TSQL_DDL:-}
+      ASSISTANT_GLOSSARY: ${ASSISTANT_GLOSSARY:-}
+      ASSISTANT_TABLES: ${ASSISTANT_TABLES:-}
       NETWORK_DB_PATH: ${NETWORK_DB_PATH:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
     volumes:
       - network_data:/app/data
+      - ./sources:/sources:ro
   web:
     extends:
       service: lab

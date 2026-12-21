@@ -1,8 +1,11 @@
 """Constrain untrusted SQL with SQLite's engine-level authorizer."""
 import sqlite3
 import time
+from functools import partial
 from contextlib import closing
 from pathlib import Path
+
+from network_sql.repair import CorrectableQueryError
 
 TABLES = {"sites", "devices", "device_metrics"}
 FUNCTIONS = {"count", "avg", "sum", "min", "max", "round", "abs", "coalesce",
@@ -10,20 +13,20 @@ FUNCTIONS = {"count", "avg", "sum", "min", "max", "round", "abs", "coalesce",
              "unixepoch", "lower", "upper", "length", "substr", "substring"}
 
 
-def authorize(action, first, second, database, source):
+def authorize(action, first, second, database, source, *, tables=TABLES, functions=FUNCTIONS):
     if action == sqlite3.SQLITE_SELECT:
         return sqlite3.SQLITE_OK
     # SQLite may omit the database name for COUNT(*) reads without a column.
-    if action == sqlite3.SQLITE_READ and first in TABLES and (
+    if action == sqlite3.SQLITE_READ and first in tables and (
         database == "main" or (database is None and second == "")
     ):
         return sqlite3.SQLITE_OK
-    if action == sqlite3.SQLITE_FUNCTION and (second or "").lower() in FUNCTIONS:
+    if action == sqlite3.SQLITE_FUNCTION and (second or "").lower() in functions:
         return sqlite3.SQLITE_OK
     return sqlite3.SQLITE_DENY
 
 
-def execute_query(path, sql, *, max_rows=100, timeout_seconds=2.0):
+def execute_query(path, sql, *, max_rows=100, timeout_seconds=2.0, tables=TABLES, functions=FUNCTIONS):
     if not isinstance(sql, str) or not sql.strip() or len(sql) > 20000:
         raise ValueError("Expected SQL text between 1 and 20,000 characters.")
     if not 1 <= max_rows <= 100 or not 0 < timeout_seconds <= 2:
@@ -37,7 +40,8 @@ def execute_query(path, sql, *, max_rows=100, timeout_seconds=2.0):
         db.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 20000)
         db.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 50)
         db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 50)
-        db.set_authorizer(authorize)
+        db.execute("PRAGMA trusted_schema = OFF")
+        db.set_authorizer(partial(authorize, tables=frozenset(tables), functions=functions))
         deadline = time.monotonic() + timeout_seconds
         db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
         try:
@@ -48,6 +52,12 @@ def execute_query(path, sql, *, max_rows=100, timeout_seconds=2.0):
             columns = [column[0] for column in cursor.description]
             rows = cursor.fetchmany(max_rows + 1)
         except sqlite3.Error as error:
+            if sql.lstrip().upper().startswith(("SELECT ", "WITH ")):
+                for prefix, hint in (("no such column:", "A column is missing. Check names and aliases."),
+                                     ("no such table:", "A table is missing. Check the listed tables."),
+                                     ("ambiguous column name:", "Qualify ambiguous column names.")):
+                    if str(error).startswith(prefix):
+                        raise CorrectableQueryError(hint) from None
             raise ValueError(f"Query rejected or stopped: {error}") from None
         return {"columns": columns, "rows": [list(row) for row in rows[:max_rows]],
                 "truncated": len(rows) > max_rows}

@@ -1,0 +1,80 @@
+{
+  "customers": {
+    "count": 96470,
+    "columns": [
+      "customer_id",
+      "buyer_id",
+      "state",
+      "city"
+    ],
+    "links": []
+  },
+  "orders": {
+    "count": 96470,
+    "columns": [
+      "order_id",
+      "customer_id",
+      "purchased",
+      "delivery_days"
+    ],
+    "links": [
+      [
+        "customer_id",
+        "customers"
+      ]
+    ]
+  },
+  "products": {
+    "count": 32951,
+    "columns": [
+      "product_id",
+      "category"
+    ],
+    "links": []
+  },
+  "sellers": {
+    "count": 3095,
+    "columns": [
+      "seller_id",
+      "state"
+    ],
+    "links": []
+  },
+  "items": {
+    "count": 110189,
+    "columns": [
+      "order_id",
+      "product_id",
+      "seller_id",
+      "price",
+      "freight"
+    ],
+    "links": [
+      [
+        "seller_id",
+        "sellers"
+      ],
+      [
+        "product_id",
+        "products"
+      ],
+      [
+        "order_id",
+        "orders"
+      ]
+    ]
+  },
+  "reviews": {
+    "count": 95824,
+    "columns": [
+      "order_id",
+      "rating"
+    ],
+    "links": [
+      [
+        "order_id",
+        "orders"
+      ]
+    ]
+  }
+}
