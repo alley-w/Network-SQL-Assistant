@@ -9,10 +9,12 @@ import streamlit as st
 from network_sql.workspace import open_workspace, options
 from network_sql.catalog import describe
 from network_sql.llm import generate_sql
+from network_sql.repair import CorrectableQueryError, correction_prompt
+from network_sql.semantic import installed
 
 
 def clear_answer():
-    for key in ("answer", "result", "generation_error", "execution_error"):
+    for key in ("answer", "result", "generation_error", "execution_error", "repair_error"):
         st.session_state.pop(key, None)
 
 
@@ -25,16 +27,22 @@ def change_source():
 def ask_question(source):
     network = source.kind == "network"
     st.title("Ask a question")
-    st.write("Review the generated SQL before running it against the selected database.")
+    st.write("Generate SQL from exported table definitions. Execution is unavailable for this source."
+             if source.review_only else "Review the generated SQL before running it against the selected database.")
     st.caption(source.caption)
     offline = source.kind == "olist" and st.checkbox(
         "QueryLens offline model", value=True, key="offline", on_change=clear_answer,
         help="Uses the local Olist classifier. Try monthly revenue in 2017, then What about 2018?")
     mode = "graph"
     if not network and not offline:
-        mode = st.selectbox("Schema retrieval", ["graph", "ranked", "full"], key="retrieval",
-                            on_change=clear_answer, help="Graph adds connecting tables to keyword matches. Full sends all permitted tables.")
-        st.caption("Generation sends the question and selected schema to your configured model. Table rows stay local.")
+        modes = ["graph", "ranked", "full"]
+        if installed():
+            modes = ["hybrid-graph", "hybrid", "semantic", *modes]
+        labels = {"graph": "Keyword + graph", "ranked": "Keyword", "full": "Full schema",
+                  "semantic": "Semantic", "hybrid": "Hybrid", "hybrid-graph": "Hybrid + graph"}
+        mode = st.selectbox("Schema retrieval", modes, key="retrieval", format_func=labels.get,
+                            on_change=clear_answer, help="Hybrid combines keyword and local embedding scores. Graph adds tables needed to join matches.")
+        st.caption("Generation sends the question, schema and matching glossary definitions to your configured model.")
     hint = ("Which devices recorded CPU above 80%?" if network else
             "Show monthly revenue in 2017" if source.kind == "olist" else
             "Ask about the tables shown in Explore data")
@@ -62,7 +70,7 @@ def ask_question(source):
                     messages, tables = source.prompt(question, reference, mode)
                     with st.spinner("Generating SQL…"):
                         sql = generate_sql(messages)
-                    answer = {"resolved_question": messages[1]["content"], "sql": sql, "tables": tables}
+                    answer = {"resolved_question": messages[1]["content"], "sql": sql, "tables": tables, "messages": messages}
                 st.session_state.answer = answer
             except (ValueError, sqlite3.Error) as error:
                 st.session_state.generation_error = str(error)
@@ -78,21 +86,48 @@ def ask_question(source):
     if answer["sql"].strip() == "UNSUPPORTED":
         st.info("This question needs data or context that is not available. Check Explore data for available columns.")
         return
+    if "original_sql" in answer:
+        st.info("This is a proposed correction. Review it before running.")
+        with st.expander("Original SQL"):
+            st.code(answer["original_sql"], language="sql")
     st.code(answer["sql"], language="sql")
     if answer.get("description"):
         st.caption(answer["description"])
     with st.expander("Retrieved schema and join keys"):
-        st.code(describe(source.catalog, answer["tables"]), language="text")
+        st.code(describe(source.catalog, answer["tables"], source.kind), language="text")
+        if "messages" in answer:
+            st.caption("Model instructions and definitions")
+            st.text(answer["messages"][0]["content"].split("Schema:\n")[0])
     st.caption("Model-generated SQL can answer the wrong question. Review the tables, filters, and date range.")
+    if source.review_only:
+        st.download_button("Download SQL", answer["sql"], "query.sql", "text/plain")
+        return
     if st.button("Run query"):
         st.session_state.pop("result", None)
         st.session_state.pop("execution_error", None)
+        st.session_state.pop("repair_error", None)
         try:
             st.session_state.result = source.execute(answer["sql"], answer["tables"])
+        except CorrectableQueryError as error:
+            st.session_state.execution_error = str(error)
+            if "messages" in answer and "original_sql" not in answer:
+                st.session_state.repair_error = error
         except (ValueError, sqlite3.Error) as error:
             st.session_state.execution_error = str(error)
     if "execution_error" in st.session_state:
         st.error(st.session_state.execution_error)
+    if "repair_error" in st.session_state:
+        if st.button("Suggest corrected SQL", help="Make one additional model request using the same schema."):
+            error = st.session_state.pop("repair_error")
+            try:
+                messages = correction_prompt(answer["messages"], answer["sql"], error)
+                with st.spinner("Checking the query against the same schema…"):
+                    corrected = generate_sql(messages)
+                st.session_state.answer = {**answer, "sql": corrected, "original_sql": answer["sql"]}
+                st.session_state.pop("execution_error", None)
+                st.rerun()
+            except ValueError as error:
+                st.warning(str(error))
     result = st.session_state.get("result")
     if result is not None:
         st.subheader("Results")

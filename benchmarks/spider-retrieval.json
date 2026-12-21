@@ -1,0 +1,246 @@
+{
+  "dataset": "Spider validation",
+  "questions": 1034,
+  "multi_table": 459,
+  "databases": 20,
+  "k": 3,
+  "scores": {
+    "full": {
+      "complete": 1034,
+      "tables": 4677,
+      "multi_complete": 459
+    },
+    "ranked": {
+      "complete": 987,
+      "tables": 2857,
+      "multi_complete": 414
+    },
+    "graph": {
+      "complete": 995,
+      "tables": 3029,
+      "multi_complete": 420
+    },
+    "lexical": {
+      "complete": 1002,
+      "tables": 3032,
+      "multi_complete": 429
+    },
+    "semantic": {
+      "complete": 1000,
+      "tables": 3032,
+      "multi_complete": 426
+    },
+    "hybrid": {
+      "complete": 1007,
+      "tables": 3032,
+      "multi_complete": 433
+    },
+    "hybrid-graph": {
+      "complete": 1014,
+      "tables": 3211,
+      "multi_complete": 439
+    }
+  },
+  "complete_by_database": {
+    "concert_singer": {
+      "questions": 45,
+      "full": 45,
+      "ranked": 45,
+      "graph": 45,
+      "lexical": 45,
+      "semantic": 45,
+      "hybrid": 45,
+      "hybrid-graph": 45
+    },
+    "pets_1": {
+      "questions": 42,
+      "full": 42,
+      "ranked": 42,
+      "graph": 42,
+      "lexical": 42,
+      "semantic": 42,
+      "hybrid": 42,
+      "hybrid-graph": 42
+    },
+    "car_1": {
+      "questions": 92,
+      "full": 92,
+      "ranked": 71,
+      "graph": 76,
+      "lexical": 72,
+      "semantic": 73,
+      "hybrid": 74,
+      "hybrid-graph": 80
+    },
+    "flight_2": {
+      "questions": 80,
+      "full": 80,
+      "ranked": 80,
+      "graph": 80,
+      "lexical": 80,
+      "semantic": 80,
+      "hybrid": 80,
+      "hybrid-graph": 80
+    },
+    "employee_hire_evaluation": {
+      "questions": 38,
+      "full": 38,
+      "ranked": 38,
+      "graph": 38,
+      "lexical": 38,
+      "semantic": 38,
+      "hybrid": 38,
+      "hybrid-graph": 38
+    },
+    "cre_Doc_Template_Mgt": {
+      "questions": 84,
+      "full": 84,
+      "ranked": 83,
+      "graph": 84,
+      "lexical": 83,
+      "semantic": 84,
+      "hybrid": 84,
+      "hybrid-graph": 84
+    },
+    "course_teach": {
+      "questions": 30,
+      "full": 30,
+      "ranked": 30,
+      "graph": 30,
+      "lexical": 30,
+      "semantic": 30,
+      "hybrid": 30,
+      "hybrid-graph": 30
+    },
+    "museum_visit": {
+      "questions": 18,
+      "full": 18,
+      "ranked": 18,
+      "graph": 18,
+      "lexical": 18,
+      "semantic": 18,
+      "hybrid": 18,
+      "hybrid-graph": 18
+    },
+    "wta_1": {
+      "questions": 62,
+      "full": 62,
+      "ranked": 62,
+      "graph": 62,
+      "lexical": 62,
+      "semantic": 62,
+      "hybrid": 62,
+      "hybrid-graph": 62
+    },
+    "battle_death": {
+      "questions": 16,
+      "full": 16,
+      "ranked": 16,
+      "graph": 16,
+      "lexical": 16,
+      "semantic": 16,
+      "hybrid": 16,
+      "hybrid-graph": 16
+    },
+    "student_transcripts_tracking": {
+      "questions": 78,
+      "full": 78,
+      "ranked": 71,
+      "graph": 73,
+      "lexical": 71,
+      "semantic": 69,
+      "hybrid": 73,
+      "hybrid-graph": 73
+    },
+    "tvshow": {
+      "questions": 62,
+      "full": 62,
+      "ranked": 62,
+      "graph": 62,
+      "lexical": 62,
+      "semantic": 62,
+      "hybrid": 62,
+      "hybrid-graph": 62
+    },
+    "poker_player": {
+      "questions": 40,
+      "full": 40,
+      "ranked": 40,
+      "graph": 40,
+      "lexical": 40,
+      "semantic": 40,
+      "hybrid": 40,
+      "hybrid-graph": 40
+    },
+    "voter_1": {
+      "questions": 15,
+      "full": 15,
+      "ranked": 15,
+      "graph": 15,
+      "lexical": 15,
+      "semantic": 15,
+      "hybrid": 15,
+      "hybrid-graph": 15
+    },
+    "world_1": {
+      "questions": 120,
+      "full": 120,
+      "ranked": 102,
+      "graph": 102,
+      "lexical": 116,
+      "semantic": 120,
+      "hybrid": 118,
+      "hybrid-graph": 118
+    },
+    "orchestra": {
+      "questions": 40,
+      "full": 40,
+      "ranked": 40,
+      "graph": 40,
+      "lexical": 40,
+      "semantic": 40,
+      "hybrid": 40,
+      "hybrid-graph": 40
+    },
+    "network_1": {
+      "questions": 56,
+      "full": 56,
+      "ranked": 56,
+      "graph": 56,
+      "lexical": 56,
+      "semantic": 56,
+      "hybrid": 56,
+      "hybrid-graph": 56
+    },
+    "dog_kennels": {
+      "questions": 82,
+      "full": 82,
+      "ranked": 82,
+      "graph": 82,
+      "lexical": 82,
+      "semantic": 76,
+      "hybrid": 80,
+      "hybrid-graph": 81
+    },
+    "singer": {
+      "questions": 30,
+      "full": 30,
+      "ranked": 30,
+      "graph": 30,
+      "lexical": 30,
+      "semantic": 30,
+      "hybrid": 30,
+      "hybrid-graph": 30
+    },
+    "real_estate_properties": {
+      "questions": 4,
+      "full": 4,
+      "ranked": 4,
+      "graph": 4,
+      "lexical": 4,
+      "semantic": 4,
+      "hybrid": 4,
+      "hybrid-graph": 4
+    }
+  }
+}

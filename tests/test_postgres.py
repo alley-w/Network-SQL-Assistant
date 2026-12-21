@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from network_sql.workspace import open_workspace
+from network_sql.repair import CorrectableQueryError
 
 
 @unittest.skipUnless(os.getenv("TEST_EMBEDDED_POSTGRES") == "1", "Opt in with TEST_EMBEDDED_POSTGRES=1")
@@ -50,6 +51,10 @@ class PostgreSQLTests(unittest.TestCase):
           JOIN regions r ON r.id=s.region GROUP BY r.name
         """, tables)
         self.assertEqual(result["rows"], [["North", 30]])
+
+    def test_unknown_column_allows_one_repair(self):
+        with self.assertRaises(CorrectableQueryError):
+            self.source.execute("SELECT unknown_field FROM shops")
 
     def test_restricted_queries(self):
         for sql in ("DELETE FROM shops", "SELECT * FROM private_notes", "SELECT * FROM pg_catalog.pg_roles",

@@ -33,6 +33,24 @@ class UITests(unittest.TestCase):
             self.assertEqual(len(app.button), 1)
             self.assertFalse(app.exception)
 
+    def test_correction_requires_another_review(self):
+        with patch("network_sql.ui.generate_sql", side_effect=[
+            "SELECT wrong_column FROM devices", "SELECT count(*) AS n FROM devices"
+        ]) as model:
+            app = self.start()
+            app.text_area[0].input("Count devices").run()
+            app.button[0].click().run()
+            app.button[1].click().run()
+            self.assertEqual(model.call_count, 1)
+            app.button[2].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(model.call_count, 2)
+            self.assertFalse(app.dataframe)
+            self.assertIn("count(*)", app.code[1].value)
+            app.button[1].click().run()
+            self.assertEqual(app.dataframe[0].value.iloc[0, 0], 6)
+            self.assertEqual(model.call_count, 2)
+
     def test_missing_date_skips_model(self):
         with patch("network_sql.ui.generate_sql") as model:
             app = self.start()

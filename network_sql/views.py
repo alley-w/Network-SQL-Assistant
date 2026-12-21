@@ -18,6 +18,10 @@ def explore_data(source=None):
     st.title("Explore data")
     if source and source.kind != "network":
         st.caption(source.caption)
+        if source.review_only:
+            st.write("These table definitions were imported from a file. No database rows are available.")
+            st.code(describe(source.catalog, list(source.catalog), source.kind), language="text")
+            return
         st.write("Choose a table to preview up to 20 rows. No model request is made.")
         table = st.selectbox("Table", list(source.catalog))
         st.code(describe(source.catalog, list(source.catalog)), language="text")
@@ -54,6 +58,31 @@ def evaluation_results():
     st.title("Evaluation results")
     st.write("Inspect saved reports, including generated SQL and questions that failed.")
     st.caption("Viewing reports makes no model requests. Baselines are historical runs on small synthetic datasets.")
+    retrieval = ROOT / "benchmarks/spider-retrieval.json"
+    if retrieval.is_file() and st.toggle("Show Spider schema retrieval benchmark"):
+        data = json.loads(retrieval.read_text())
+        total = data["questions"]
+        st.caption(f"{total:,} Spider validation questions across {data['databases']} databases. "
+                   "Coverage counts questions where the retrieved schema contains every reference table.")
+        st.dataframe(pd.DataFrame([{
+            "Mode": key, "Complete": row["complete"],
+            "Coverage": f"{row['complete']/total:.1%}",
+            "Mean tables": round(row["tables"]/total, 2),
+            "Multi-table coverage": f"{row['multi_complete']/data['multi_table']:.1%}"
+        } for key, row in data["scores"].items()]), hide_index=True)
+    execution = ROOT / "benchmarks/spider-execution.json"
+    if execution.is_file() and st.toggle("Show Spider SQL execution sample"):
+        data = json.loads(execution.read_text())
+        st.caption(f"{data['model']} · Two eligible questions per database. Each generated query was checked against reference rows.")
+        first, final, calls = st.columns(3)
+        first.metric("First attempt", f"{data['initial_matches']} / {data['questions']}")
+        final.metric("After correction", f"{data['final_matches']} / {data['questions']}")
+        calls.metric("Model calls", data["calls"])
+        st.dataframe(pd.DataFrame([{
+            "Database": row["database"], "Validation row": row["validation_index"],
+            "First attempt": row["attempts"][0]["status"], "Final": row["attempts"][-1]["status"],
+            "Calls": len(row["attempts"])
+        } for row in data["results"]]), hide_index=True)
     comparison = Path("data/querylens-evaluation.json")
     if comparison.is_file():
         if st.toggle("Show QueryLens Olist retrieval comparison"):
@@ -66,6 +95,7 @@ def evaluation_results():
     candidates = {
         "Development baseline": ROOT / "benchmarks" / "baseline.json",
         "Challenge baseline": ROOT / "benchmarks" / "challenge-baseline.json",
+        "Qwen local challenge": ROOT / "benchmarks" / "qwen-challenge.json",
         "Latest development run": Path("data/model-evaluation.json"),
         "Latest challenge run": Path("data/challenge-evaluation.json"),
         "Orion reference checks": Path("data/orion-reference.json"),

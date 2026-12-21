@@ -1,6 +1,6 @@
 # Network SQL Assistant
 
-Ask questions about network monitoring data, an Olist e-commerce snapshot or a custom SQLite or PostgreSQL database. The Streamlit app and CLI share schema discovery, SQL generation and restricted execution. Network monitoring remains the default, including SolarWinds Orion snapshot support.
+Ask questions about network monitoring data, an Olist e-commerce snapshot or a custom SQLite or PostgreSQL database. Generate SQL from MySQL and SQL Server exports for review. The Streamlit app and CLI share schema discovery, SQL generation and restricted execution. Network monitoring remains the default, including SolarWinds Orion snapshot support.
 
 ## Choose a database
 
@@ -9,6 +9,8 @@ Ask questions about network monitoring data, an Olist e-commerce snapshot or a c
 | Network monitoring | Default demo or `NETWORK_DB_PATH` | Configured model with network metric definitions and UTC rules |
 | Olist | Import the Kaggle ZIP below | Local QueryLens classifier or configured model |
 | Custom SQLite | Set `ASSISTANT_SQLITE_PATH` or use CLI `--sqlite FILE` | Configured model with discovered tables, columns and join keys |
+| MySQL | Set `ASSISTANT_MYSQL_DDL` or use `--source mysql --ddl FILE` | Schema-only generation with MySQL quoting |
+| SQL Server | Set `ASSISTANT_TSQL_DDL` or use `--source tsql --ddl FILE` | Schema-only generation with T-SQL syntax |
 | PostgreSQL | Set `ASSISTANT_POSTGRES_DSN` and optionally `ASSISTANT_PG_SCHEMA` | Configured model with PostgreSQL syntax and a single reporting schema |
 
 Run `docker compose up --build -d web`, open [the workspace](http://localhost:8501) and choose **Database** in the sidebar. Explore the schema, generate SQL, review the retrieved tables and joins, then run the query. Results include CSV export and a chart when there is one unique label column and one numeric measure. Changing databases clears prior SQL, results and follow-up context.
@@ -24,7 +26,7 @@ ASSISTANT_POSTGRES_DSN=postgresql://report_reader@db.example.com:5432/analytics?
 ASSISTANT_PG_SCHEMA=reporting
 ```
 
-The optional `ASSISTANT_TABLES` setting is a comma-separated list of exact table names. It applies to both custom sources, so use matching configurations or separate deployments when their allowlists differ. Blank includes all readable application tables in the selected source. The explorer shows rows from these tables locally. The provider receives the question and the selected schema, including names and types. Credentials and row samples are excluded from the generated prompt.
+The optional `ASSISTANT_TABLES` setting is a comma-separated list of exact table names. It applies to all custom sources, so use matching configurations or separate deployments when their allowlists differ. Blank includes all readable application tables in the selected source. For live sources, the explorer shows rows locally. The provider receives the question and the selected schema, including names and types. Credentials and row samples are excluded from the generated prompt.
 
 Preview a custom prompt without credentials or a model call, then try a configured provider. The CLI executes generated SQL only with `--execute`.
 
@@ -33,7 +35,52 @@ docker compose run --rm lab python generate.py --sqlite /sources/shop.db --previ
 docker compose run --rm lab python generate.py --source postgres --retrieval graph "Which regions have the highest receipts?"
 ```
 
-**Retrieval modes.** The default `graph` strategy ranks up to three matching tables with BM25 over table and column names, then adds tables along foreign-key paths. Use `ranked` to omit graph expansion or `full` for all permitted tables. Small schemas and questions with no keyword match fall back to the full allowed catalog. Prompts over 48,000 schema characters are refused. Execution is restricted to the selected tables. Missing foreign keys, unfamiliar abbreviations and ambiguous metrics can still produce wrong SQL. Add business definitions before relying on domain-specific calculations.
+### Import MySQL or SQL Server definitions
+
+For SQL review without a live connection, put a UTF-8 file of CREATE TABLE statements in `sources/`. Use one namespace per file and include the primary and foreign keys inline or as table constraints. SQL Server GO batch separators are supported. Omit inserts, ALTER statements and other commands. The importer reads table names, column names, types and keys without executing the file. It drops defaults and comments. The file size limit is 2 MB.
+
+Set `ASSISTANT_MYSQL_DDL=/sources/shop.sql` or `ASSISTANT_TSQL_DDL=/sources/reporting.sql` in `.env`, then restart the web service with `docker compose up --build -d web`. Use **Explore data** to inspect the schema and **Download SQL** to save a proposed query. Review the query under the corresponding database's default schema. These sources have no execution route. Try a model-free preview from the CLI.
+
+```sh
+docker compose run --rm lab python generate.py --source mysql --ddl /sources/shop.sql --preview "How many orders per customer?"
+docker compose run --rm lab python generate.py --source tsql --ddl /sources/reporting.sql --preview "Which five sites have the most devices?"
+```
+
+### Find relevant tables and define metrics
+
+The default CLI mode `graph` ranks up to three keyword matches and follows foreign keys to connect them. Use `ranked` for keywords alone and `full` for the full permitted catalog. A small schema or zero keyword matches can use all tables. The prompt has a 48,000-character budget for custom sources. Queries can access only the selected tables.
+
+Install [Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M) once to enable local semantic retrieval. The shared Docker volume keeps its weights across restarts.
+
+```sh
+docker compose run --build --rm lab python -m network_sql.assets embeddings
+docker compose run --rm lab python generate.py --sqlite /sources/shop.db --retrieval hybrid-graph --preview "Revenue by city"
+```
+
+With embeddings installed, the web app defaults to **Hybrid + graph** on sources that use schema retrieval. `semantic` selects the three most similar tables. `hybrid` averages embedding cosine similarity and normalized BM25. `hybrid-graph` also adds intermediate tables. Retrieval runs locally. Generation sends the question, selected schema and any matching definitions to the configured model. The original network and offline Olist workflows retain their own prompts or planner.
+
+For company-specific metrics, set `ASSISTANT_GLOSSARY=/sources/glossary.json`. Each key is a source type such as `sqlite`, `postgres`, `mysql`, `tsql` or `olist`. Use trusted definitions for the active database only. For example, a shop with an invoices table might use the following file.
+
+```json
+{
+  "sqlite": [
+    {
+      "terms": ["gross sales", "GMV"],
+      "tables": ["invoices"],
+      "definition": "Sum invoices.subtotal for paid invoices only. Exclude shipping and taxes."
+    }
+  ]
+}
+```
+
+A case-insensitive phrase match includes the definition and its required tables. If a required table is outside the permitted catalog, generation stops. Definitions cannot grant access.
+
+For eligible SQL errors, the browser offers **Suggest corrected SQL**. It sends the same prompt, previous SQL and a short diagnostic to the provider. Review the correction before clicking **Run query** again. The CLI equivalent is `--execute --repair`, which can make one additional model call and runs the correction under the same access limits. Failed permissions, timeouts and unsupported requests do not trigger retry. Successful execution still requires checking the business meaning.
+
+### Benchmark results
+
+On [1,034 Spider validation questions](benchmarks/README.md), hybrid retrieval with graph traversal selected every required table 1,014 times. A separate execution check using a small local Qwen model matched reference results for 21 of 40 questions. The 12 extra correction calls produced no additional matches. See **Evaluation results** for the recorded comparisons and the [reproduction instructions](benchmarks/README.md) for the exact model, sample selection, limitations and commands.
+
 
 **Scope.** Custom connections support ordinary SQLite tables and readable PostgreSQL tables in one schema. Views, arbitrary functions, cross-database joins and other engines need additional support. PostgreSQL uses SQLGlot validation, schema qualification, a read-only transaction, short timeouts and a 100-row result cap. Use database permissions and trusted reporting schemas as the access boundary. The web app is for local use and has no authentication.
 

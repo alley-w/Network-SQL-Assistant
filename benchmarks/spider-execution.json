@@ -1,0 +1,722 @@
+{
+  "model": "qwen2.5-coder-0.5b-instruct",
+  "mode": "hybrid-graph",
+  "repair": true,
+  "seed": 42,
+  "per_database": 2,
+  "questions": 40,
+  "initial_matches": 21,
+  "final_matches": 21,
+  "calls": 52,
+  "results": [
+    {
+      "database": "battle_death",
+      "validation_index": 498,
+      "tables": [
+        "battle",
+        "death",
+        "ship"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT id, name FROM battle WHERE ship_type = 'Brig'",
+          "model_seconds": 2.927,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT id, name FROM battle WHERE ship_type = 'Brig'",
+          "model_seconds": 1.166,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "battle_death",
+      "validation_index": 500,
+      "tables": [
+        "battle",
+        "death",
+        "ship"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT ship.id, ship.name FROM ship JOIN death ON ship.id = death.cause_by_ship_id GROUP BY ship.id ORDER BY SUM(death.injured) DESC LIMIT 1",
+          "model_seconds": 1.62,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT ship.id, ship.name FROM ship JOIN death ON ship.id = death.cause_by_ship_id GROUP BY ship.id ORDER BY SUM(death.injured) DESC LIMIT 1",
+          "model_seconds": 2.055,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "car_1",
+      "validation_index": 102,
+      "tables": [
+        "car_makers",
+        "model_list",
+        "car_names",
+        "cars_data"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT maker, MIN(year) FROM cars_data",
+          "model_seconds": 1.848,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT maker, MIN(year) FROM cars_data",
+          "model_seconds": 0.879,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "car_1",
+      "validation_index": 134,
+      "tables": [
+        "cars_data",
+        "car_names",
+        "model_list"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Model FROM cars_data ORDER BY MPG DESC LIMIT 1",
+          "model_seconds": 1.582,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT Model FROM cars_data ORDER BY MPG DESC LIMIT 1",
+          "model_seconds": 0.958,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "concert_singer",
+      "validation_index": 26,
+      "tables": [
+        "concert",
+        "singer_in_concert",
+        "singer"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT YEAR FROM concert GROUP BY YEAR ORDER BY COUNT(*) DESC LIMIT 1",
+          "model_seconds": 1.79,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "concert_singer",
+      "validation_index": 7,
+      "tables": [
+        "singer",
+        "singer_in_concert",
+        "concert"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Name, Song_release_year FROM singer WHERE Singer_ID = (SELECT Singer_ID FROM singer_in_concert ORDER BY Age ASC LIMIT 1)",
+          "model_seconds": 2.653,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "course_teach",
+      "validation_index": 382,
+      "tables": [
+        "course",
+        "course_arrange",
+        "teacher"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT count(*) FROM teacher",
+          "model_seconds": 1.215,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "course_teach",
+      "validation_index": 401,
+      "tables": [
+        "course",
+        "course_arrange",
+        "teacher"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T2.Name FROM course_arrange AS T1 JOIN teacher AS T2 ON T1.Teacher_ID = T2.Teacher_ID ORDER BY T2.Name ASC",
+          "model_seconds": 1.562,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "cre_Doc_Template_Mgt",
+      "validation_index": 309,
+      "tables": [
+        "Templates",
+        "Documents",
+        "Ref_Template_Types"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Template_ID, COUNT(T2.Document_ID) FROM Templates AS T1 JOIN Documents AS T2 ON T1.Template_ID = T2.Template_ID GROUP BY T1.Template_ID",
+          "model_seconds": 2.945,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "cre_Doc_Template_Mgt",
+      "validation_index": 345,
+      "tables": [
+        "Ref_Template_Types",
+        "Templates",
+        "Documents"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Template_Type_Code FROM Templates WHERE Template_ID NOT IN (SELECT Template_ID FROM Documents)",
+          "model_seconds": 2.592,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "dog_kennels",
+      "validation_index": 926,
+      "tables": [
+        "Owners",
+        "Dogs",
+        "Treatments",
+        "Professionals"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT T1.first_name FROM Owners AS T1 JOIN Dogs AS T2 ON T1.owner_id = T2.owner_id WHERE T2.name != T1.first_name",
+          "model_seconds": 5.315,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "dog_kennels",
+      "validation_index": 981,
+      "tables": [
+        "Dogs",
+        "Owners",
+        "Treatments"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(owner_id) FROM Owners WHERE owner_id NOT IN (SELECT owner_id FROM Dogs)",
+          "model_seconds": 3.172,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "employee_hire_evaluation",
+      "validation_index": 274,
+      "tables": [
+        "shop",
+        "hiring",
+        "employee"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Name, Location, District FROM shop ORDER BY Number_products DESC",
+          "model_seconds": 1.642,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "employee_hire_evaluation",
+      "validation_index": 282,
+      "tables": [
+        "evaluation",
+        "employee",
+        "hiring",
+        "shop"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Name FROM employee WHERE Employee_ID NOT IN (SELECT Employee_ID FROM evaluation)",
+          "model_seconds": 2.056,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "flight_2",
+      "validation_index": 207,
+      "tables": [
+        "airlines",
+        "airports",
+        "flights"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM flights WHERE SourceAirport = 'City Aberdeen'",
+          "model_seconds": 1.606,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "flight_2",
+      "validation_index": 219,
+      "tables": [
+        "airlines",
+        "airports",
+        "flights"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM flights WHERE Airline = 'United Airlines' AND SourceAirport = 'Aberdeen'",
+          "model_seconds": 0.995,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "museum_visit",
+      "validation_index": 414,
+      "tables": [
+        "museum",
+        "visit",
+        "visitor"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT v.Name, v.Level_of_membership FROM visitor AS v JOIN visit AS v1 ON v1.Museum_ID = v.Museum_ID WHERE v1.Level_of_membership > 4 ORDER BY v1.Age ASC",
+          "model_seconds": 2.973,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT v.Name, v.Level_of_membership FROM visitor AS v JOIN visit AS v1 ON v1.Museum_ID = v.Museum_ID WHERE v1.Level_of_membership > 4",
+          "model_seconds": 2.117,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "museum_visit",
+      "validation_index": 420,
+      "tables": [
+        "museum",
+        "visit",
+        "visitor"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT v.id, v.name, v.level_of_membership FROM visit v JOIN visitor u ON v.visitor_id = u.id WHERE v.total_spent = (SELECT MAX(total_spent) FROM visit)",
+          "model_seconds": 1.981,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT v.id, v.name, v.level_of_membership FROM visit v JOIN visitor u ON v.visitor_id = u.id WHERE v.total_spent = (SELECT MAX(total_spent) FROM visit)",
+          "model_seconds": 2.196,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "network_1",
+      "validation_index": 877,
+      "tables": [
+        "Friend",
+        "Highschooler",
+        "Likes"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT grade, COUNT(*) FROM Friend GROUP BY grade",
+          "model_seconds": 1.794,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT grade, COUNT(*) FROM Friend",
+          "model_seconds": 1.103,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "network_1",
+      "validation_index": 888,
+      "tables": [
+        "Friend",
+        "Highschooler",
+        "Likes"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T2.name FROM Friend AS T1 JOIN Likes AS T2 ON T1.student_id = T2.student_id GROUP BY T1.student_id HAVING COUNT(*) >= 3",
+          "model_seconds": 2.088,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T2.name FROM Friend AS T1 JOIN Likes AS T2 ON T1.student_id = T2.student_id GROUP BY T1.student_id HAVING COUNT(*) >= 3",
+          "model_seconds": 1.911,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "orchestra",
+      "validation_index": 830,
+      "tables": [
+        "show",
+        "performance",
+        "orchestra"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT AVG(Attendance) FROM show",
+          "model_seconds": 1.648,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "orchestra",
+      "validation_index": 838,
+      "tables": [
+        "conductor",
+        "orchestra",
+        "performance"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Name FROM conductor ORDER BY Year_of_Work DESC LIMIT 1",
+          "model_seconds": 2.04,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "pets_1",
+      "validation_index": 67,
+      "tables": [
+        "Has_Pet",
+        "Pets",
+        "Student"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT PetType, weight FROM Pets ORDER BY pet_age ASC LIMIT 1",
+          "model_seconds": 1.879,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "pets_1",
+      "validation_index": 45,
+      "tables": [
+        "Has_Pet",
+        "Pets",
+        "Student"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM Pets WHERE weight > 10",
+          "model_seconds": 0.694,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "poker_player",
+      "validation_index": 685,
+      "tables": [
+        "people",
+        "poker_player"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT count(DISTINCT Nationality) FROM people",
+          "model_seconds": 3.378,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "poker_player",
+      "validation_index": 677,
+      "tables": [
+        "people",
+        "poker_player"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Nationality FROM people GROUP BY Nationality HAVING COUNT(*) >= 2",
+          "model_seconds": 1.639,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "real_estate_properties",
+      "validation_index": 1031,
+      "tables": [
+        "Ref_Feature_Types",
+        "Other_Available_Features",
+        "Other_Property_Features",
+        "Properties"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT feature_type_name FROM Ref_Feature_Types WHERE feature_type_code = 'AirCon'",
+          "model_seconds": 6.877,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "real_estate_properties",
+      "validation_index": 1030,
+      "tables": [
+        "Other_Available_Features",
+        "Other_Property_Features",
+        "Properties"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(feature_id) FROM Other_Available_Features",
+          "model_seconds": 4.3,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "singer",
+      "validation_index": 1021,
+      "tables": [
+        "singer",
+        "song"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT Name FROM singer WHERE Sales > 300000",
+          "model_seconds": 1.454,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT DISTINCT Name FROM singer WHERE Sales > 300000",
+          "model_seconds": 1.12,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "singer",
+      "validation_index": 1016,
+      "tables": [
+        "singer",
+        "song"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT citizenship, MAX(net_worth_millions) FROM singer GROUP BY citizenship",
+          "model_seconds": 0.903,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "student_transcripts_tracking",
+      "validation_index": 577,
+      "tables": [
+        "Addresses",
+        "Students",
+        "Student_Enrolment",
+        "Student_Enrolment_Courses"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT count(DISTINCT address_id) FROM Students",
+          "model_seconds": 4.115,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT count(DISTINCT address_id) FROM Addresses",
+          "model_seconds": 1.083,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "student_transcripts_tracking",
+      "validation_index": 534,
+      "tables": [
+        "Students",
+        "Student_Enrolment",
+        "Degree_Programs"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT first_name, middle_name, last_name, student_id FROM Students WHERE student_id IN (SELECT student_id FROM Student_Enrolment WHERE degree_program_id IN (SELECT degree_program_id FROM Degree_Programs WHERE degree_summary_name = '2 degree programs in one semester'))",
+          "model_seconds": 4.524,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "tvshow",
+      "validation_index": 604,
+      "tables": [
+        "Cartoon",
+        "TV_Channel",
+        "TV_series"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(id) FROM TV_Channel WHERE Language = 'English'",
+          "model_seconds": 2.223,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "tvshow",
+      "validation_index": 591,
+      "tables": [
+        "Cartoon",
+        "TV_Channel",
+        "TV_series"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Title, Directed_by FROM Cartoon ORDER BY Original_air_date",
+          "model_seconds": 0.655,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "voter_1",
+      "validation_index": 689,
+      "tables": [
+        "AREA_CODE_STATE",
+        "CONTESTANTS",
+        "VOTES"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT vote_id, phone_number, state FROM VOTES",
+          "model_seconds": 1.924,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "voter_1",
+      "validation_index": 696,
+      "tables": [
+        "AREA_CODE_STATE",
+        "CONTESTANTS",
+        "VOTES"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM VOTES WHERE state = 'NY' OR state = 'CA'",
+          "model_seconds": 0.872,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "world_1",
+      "validation_index": 747,
+      "tables": [
+        "city",
+        "country",
+        "countrylanguage"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Name FROM country WHERE Language IN ('English', 'French')",
+          "model_seconds": 2.621,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT Name FROM country WHERE Language IN ('English', 'French')",
+          "model_seconds": 1.035,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "world_1",
+      "validation_index": 765,
+      "tables": [
+        "city",
+        "country",
+        "countrylanguage"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT AVG(T2.LifeExpectancy) FROM country AS T1 INNER JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T1.Language != 'English'",
+          "model_seconds": 1.62,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT AVG(T2.LifeExpectancy) FROM country AS T1 INNER JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T1.Language != 'English'",
+          "model_seconds": 1.937,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "wta_1",
+      "validation_index": 490,
+      "tables": [
+        "matches",
+        "players",
+        "rankings"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT hand, COUNT(*) FROM players GROUP BY hand",
+          "model_seconds": 3.32,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "wta_1",
+      "validation_index": 441,
+      "tables": [
+        "matches",
+        "players",
+        "rankings"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT count(DISTINCT country_code) FROM players",
+          "model_seconds": 0.616,
+          "status": "match"
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "server": "llama.cpp b13559",
+    "quantization": "Q4_K_M",
+    "temperature": 0,
+    "context": 2048,
+    "max_generation": 220,
+    "threads": 2
+  }
+}

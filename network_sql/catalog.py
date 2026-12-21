@@ -44,16 +44,23 @@ def sqlite_catalog(path):
         return result
 
 
-def describe(catalog, tables):
+def describe(catalog, tables, dialect="sqlite"):
+    def identifier(name):
+        if dialect == "mysql":
+            return "`" + name.replace("`", "``") + "`"
+        if dialect == "tsql":
+            return "[" + name.replace("]", "]]") + "]"
+        return quote(name)
+
     lines = []
     for name in tables:
         info = catalog[name]
-        cols = [f"{quote(c)} {typ}" + (" [PK]" if pk else "")
+        cols = [f"{identifier(c)} {typ}" + (" [PK]" if pk else "")
                 for c, typ, pk in info.columns]
-        lines.append(f"{quote(name)} (" + ", ".join(cols) + ")")
+        lines.append(f"{identifier(name)} (" + ", ".join(cols) + ")")
         for col, target, key in info.links:
             if target in tables:
-                lines.append(f"  {quote(name)}.{quote(col)} = {quote(target)}.{quote(key)}")
+                lines.append(f"  {identifier(name)}.{identifier(col)} = {identifier(target)}.{identifier(key)}")
     return "\n".join(lines)
 
 
@@ -62,8 +69,10 @@ def tokens(text):
     return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
 
 
-def retrieve(catalog, question, mode="graph", k=3):
-    """BM25 over names and columns, optionally expanded by shortest FK paths."""
+def retrieve(catalog, question, mode="graph", k=3, *, required=()):
+    """Rank schema names and columns, optionally expanding along the shortest foreign-key paths."""
+    if mode not in ("ranked", "graph", "lexical", "full", "semantic", "hybrid", "hybrid-graph"):
+        raise ValueError("Unknown schema retrieval strategy.")
     if mode == "full" or len(catalog) <= k:
         return list(catalog)
     docs = {t: Counter(tokens(t) * 3 + [w for c, *_ in d.columns for w in tokens(c)])
@@ -77,12 +86,20 @@ def retrieve(catalog, question, mode="graph", k=3):
         norm = 1.2 * (.25 + .75 * d.total() / mean)
         return sum(idf[w] * d[w] * 2.2 / (d[w] + norm) for w in terms)
 
-    ranked = sorted(catalog, key=lambda t: (-score(t), t))
-    seeds = [t for t in ranked[:k] if score(t) > 0]
+    scores = {t: score(t) for t in catalog}
+    if mode in ("semantic", "hybrid", "hybrid-graph"):
+        from network_sql.semantic import similarities
+        semantic = similarities(catalog, question)
+        scale = max(scores.values()) or 1
+        scores = semantic if mode == "semantic" else {
+            t: .5 * semantic[t] + .5 * scores[t] / scale for t in catalog}
+    ranked = sorted(catalog, key=lambda t: (-scores[t], t))
+    seeds = [t for t in ranked[:k] if scores[t] > 0 or mode not in ("ranked", "graph")]
+    seeds = list(dict.fromkeys([*required, *seeds]))
     if not seeds:
         # Do not silently select unrelated tables when names are business jargon.
         return list(catalog)
-    if mode == "ranked":
+    if mode not in ("graph", "hybrid-graph"):
         return seeds
     graph = {t: set() for t in catalog}
     for t, info in catalog.items():

@@ -8,6 +8,7 @@ from sqlglot import exp
 from sqlglot.optimizer.scope import traverse_scope
 
 from network_sql.catalog import Table
+from network_sql.repair import CorrectableQueryError
 
 SAFE_FUNCTIONS = set("""
     abs avg cast ceil ceiling coalesce count current_date current_timestamp date_trunc
@@ -106,7 +107,11 @@ def reviewed_sql(sql, schema, tables):
 def execute_postgres(sql, schema, tables):
     statement = reviewed_sql(sql, schema, tables)
     with session() as db, db.cursor(name="assistant_report") as cursor:
-        cursor.execute(statement)
+        try:
+            cursor.execute(statement)
+        except (psycopg.errors.UndefinedColumn, psycopg.errors.AmbiguousColumn,
+                psycopg.errors.GroupingError):
+            raise CorrectableQueryError("Check column names, aliases and GROUP BY expressions.") from None
         columns = [col.name for col in cursor.description]
         if len(columns) > 50:
             raise ValueError("Select at most 50 columns.")
