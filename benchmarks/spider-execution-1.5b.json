@@ -1,0 +1,702 @@
+{
+  "model": "qwen2.5-coder-1.5b-instruct",
+  "mode": "hybrid-graph",
+  "repair": true,
+  "seed": 42,
+  "per_database": 2,
+  "questions": 40,
+  "initial_matches": 23,
+  "final_matches": 23,
+  "calls": 48,
+  "results": [
+    {
+      "database": "battle_death",
+      "validation_index": 498,
+      "tables": [
+        "battle",
+        "death",
+        "ship"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT battle.id, battle.name FROM battle JOIN ship ON battle.id = ship.lost_in_battle WHERE ship.ship_type = 'Brig'",
+          "model_seconds": 7.834,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "battle_death",
+      "validation_index": 500,
+      "tables": [
+        "battle",
+        "death",
+        "ship"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.id, T1.name FROM death AS T1 JOIN ship AS T2 ON T1.caused_by_ship_id = T2.id GROUP BY T1.caused_by_ship_id ORDER BY SUM(T1.injured) DESC LIMIT 1",
+          "model_seconds": 3.124,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.id, T1.name FROM death AS T1 JOIN ship AS T2 ON T1.caused_by_ship_id = T2.id GROUP BY T1.caused_by_ship_id ORDER BY SUM(T1.injured) DESC LIMIT 1",
+          "model_seconds": 4.458,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "car_1",
+      "validation_index": 102,
+      "tables": [
+        "car_makers",
+        "model_list",
+        "car_names",
+        "cars_data"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Maker, T1.Year FROM car_names AS T1 INNER JOIN cars_data AS T2 ON T1.MakeId = T2.Id ORDER BY T2.Year ASC LIMIT 1",
+          "model_seconds": 5.976,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.Maker, T1.Year FROM car_names AS T1 INNER JOIN cars_data AS T2 ON T1.MakeId = T2.Id ORDER BY T2.Year ASC LIMIT 1",
+          "model_seconds": 3.279,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "car_1",
+      "validation_index": 134,
+      "tables": [
+        "cars_data",
+        "car_names",
+        "model_list"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.MPG DESC LIMIT 1",
+          "model_seconds": 4.876,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.MPG DESC LIMIT 1",
+          "model_seconds": 3.145,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "concert_singer",
+      "validation_index": 26,
+      "tables": [
+        "concert",
+        "singer_in_concert",
+        "singer"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Year FROM concert AS T1 JOIN singer_in_concert AS T2 ON T1.concert_ID = T2.concert_ID GROUP BY T1.Year ORDER BY COUNT(*) DESC LIMIT 1",
+          "model_seconds": 5.161,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "concert_singer",
+      "validation_index": 7,
+      "tables": [
+        "singer",
+        "singer_in_concert",
+        "concert"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Name, T1.Song_release_year FROM singer AS T1 INNER JOIN singer_in_concert AS T2 ON T1.Singer_ID = T2.Singer_ID INNER JOIN concert AS T3 ON T2.concert_ID = T3.concert_ID ORDER BY T1.Age ASC LIMIT 100",
+          "model_seconds": 6.777,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "course_teach",
+      "validation_index": 382,
+      "tables": [
+        "course",
+        "course_arrange",
+        "teacher"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(Teacher_ID) FROM teacher",
+          "model_seconds": 2.658,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "course_teach",
+      "validation_index": 401,
+      "tables": [
+        "course",
+        "course_arrange",
+        "teacher"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Name, T2.Course FROM teacher AS T1 JOIN course_arrange AS T2 ON T1.Teacher_ID = T2.Teacher_ID ORDER BY T1.Name ASC",
+          "model_seconds": 3.241,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.Name, T2.Course FROM teacher AS T1 JOIN course_arrange AS T2 ON T1.Teacher_ID = T2.Teacher_ID ORDER BY T1.Name ASC",
+          "model_seconds": 3.813,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "cre_Doc_Template_Mgt",
+      "validation_index": 309,
+      "tables": [
+        "Templates",
+        "Documents",
+        "Ref_Template_Types"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT Templates.Template_ID, COUNT(DISTINCT Documents.Document_ID) FROM Templates JOIN Documents ON Templates.Template_ID = Documents.Template_ID GROUP BY Templates.Template_ID",
+          "model_seconds": 5.13,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "cre_Doc_Template_Mgt",
+      "validation_index": 345,
+      "tables": [
+        "Ref_Template_Types",
+        "Templates",
+        "Documents"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Template_Type_Code FROM Ref_Template_Types AS T1 EXCEPT SELECT T2.Template_Type_Code FROM Documents AS T2",
+          "model_seconds": 4.962,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.Template_Type_Code FROM Ref_Template_Types AS T1 EXCEPT SELECT T2.Template_Type_Code FROM Documents AS T2",
+          "model_seconds": 2.751,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "dog_kennels",
+      "validation_index": 926,
+      "tables": [
+        "Owners",
+        "Dogs",
+        "Treatments",
+        "Professionals"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT T1.first_name FROM Professionals AS T1 INNER JOIN Owners AS T2 ON T1.professional_id = T2.owner_id EXCEPT SELECT DISTINCT T3.name FROM Dogs AS T3",
+          "model_seconds": 11.173,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "dog_kennels",
+      "validation_index": 981,
+      "tables": [
+        "Dogs",
+        "Owners",
+        "Treatments"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(DISTINCT owner_id) FROM Owners WHERE owner_id NOT IN (SELECT owner_id FROM Dogs)",
+          "model_seconds": 7.779,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "employee_hire_evaluation",
+      "validation_index": 274,
+      "tables": [
+        "shop",
+        "hiring",
+        "employee"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT \"shop\".\"Name\", \"shop\".\"Location\", \"shop\".\"District\" FROM \"shop\" ORDER BY \"shop\".\"Number_products\" DESC",
+          "model_seconds": 4.8,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "employee_hire_evaluation",
+      "validation_index": 282,
+      "tables": [
+        "evaluation",
+        "employee",
+        "hiring",
+        "shop"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Name FROM employee AS T1 LEFT JOIN evaluation AS T2 ON T1.Employee_ID = T2.Employee_ID WHERE T2.Employee_ID IS NULL",
+          "model_seconds": 5.078,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "flight_2",
+      "validation_index": 207,
+      "tables": [
+        "airlines",
+        "airports",
+        "flights"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM flights WHERE SourceAirport = 'ABERDEEN'",
+          "model_seconds": 3.408,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "flight_2",
+      "validation_index": 219,
+      "tables": [
+        "airlines",
+        "airports",
+        "flights"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM flights WHERE Airline = 'United Airlines' AND DestAirport = 'Aberdeen'",
+          "model_seconds": 1.655,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "museum_visit",
+      "validation_index": 414,
+      "tables": [
+        "museum",
+        "visit",
+        "visitor"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Name, T1.Level_of_membership FROM visitor AS T1 INNER JOIN museum AS T2 ON T1.Museum_ID = T2.Museum_ID WHERE T1.Level_of_membership > 4 ORDER BY T1.Age ASC",
+          "model_seconds": 5.855,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.Name, T1.Level_of_membership FROM visitor AS T1 INNER JOIN museum AS T2 ON T1.Museum_ID = T2.Museum_ID WHERE T1.Level_of_membership > 4 ORDER BY T1.Age ASC",
+          "model_seconds": 3.848,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "museum_visit",
+      "validation_index": 420,
+      "tables": [
+        "museum",
+        "visit",
+        "visitor"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.ID, T1.Name, T1.Level_of_membership FROM visitor AS T1 INNER JOIN visit AS T2 ON T1.ID = T2.visitor_ID GROUP BY T1.ID, T1.Name, T1.Level_of_membership ORDER BY SUM(T2.Total_spent) DESC LIMIT 1",
+          "model_seconds": 4.033,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "network_1",
+      "validation_index": 877,
+      "tables": [
+        "Friend",
+        "Highschooler",
+        "Likes"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT grade, COUNT(*) FROM Highschooler GROUP BY grade",
+          "model_seconds": 3.221,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "network_1",
+      "validation_index": 888,
+      "tables": [
+        "Friend",
+        "Highschooler",
+        "Likes"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.name FROM Highschooler AS T1 JOIN Friend AS T2 ON T1.ID = T2.friend_id GROUP BY T1.name HAVING COUNT(T2.friend_id) >= 3",
+          "model_seconds": 3.303,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "orchestra",
+      "validation_index": 830,
+      "tables": [
+        "show",
+        "performance",
+        "orchestra"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT AVG(Attendance) FROM show",
+          "model_seconds": 3.575,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "orchestra",
+      "validation_index": 838,
+      "tables": [
+        "conductor",
+        "orchestra",
+        "performance"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Name FROM conductor AS T1 JOIN orchestra AS T2 ON T1.Conductor_ID = T2.Conductor_ID ORDER BY T2.Year_of_Work DESC LIMIT 1",
+          "model_seconds": 6.374,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.Name FROM conductor AS T1 JOIN orchestra AS T2 ON T1.Conductor_ID = T2.Conductor_ID ORDER BY T2.Year_of_Work DESC LIMIT 1",
+          "model_seconds": 3.615,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "pets_1",
+      "validation_index": 67,
+      "tables": [
+        "Has_Pet",
+        "Pets",
+        "Student"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T2.PetType, T2.weight FROM Has_Pet AS T1 INNER JOIN Pets AS T2 ON T1.PetID = T2.PetID ORDER BY T2.pet_age ASC LIMIT 1",
+          "model_seconds": 5.648,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "pets_1",
+      "validation_index": 45,
+      "tables": [
+        "Has_Pet",
+        "Pets",
+        "Student"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) FROM Pets WHERE weight > 10",
+          "model_seconds": 1.061,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "poker_player",
+      "validation_index": 685,
+      "tables": [
+        "people",
+        "poker_player"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(DISTINCT Nationality) FROM people",
+          "model_seconds": 2.756,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "poker_player",
+      "validation_index": 677,
+      "tables": [
+        "people",
+        "poker_player"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT T1.Nationality FROM people AS T1 JOIN people AS T2 ON T1.Nationality = T2.Nationality GROUP BY T1.Nationality HAVING COUNT(*) >= 2",
+          "model_seconds": 3.188,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "real_estate_properties",
+      "validation_index": 1031,
+      "tables": [
+        "Ref_Feature_Types",
+        "Other_Available_Features",
+        "Other_Property_Features",
+        "Properties"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.feature_type_name FROM Ref_Feature_Types AS T1 INNER JOIN Other_Available_Features AS T2 ON T1.feature_type_code = T2.feature_type_code WHERE T2.feature_name = 'AirCon'",
+          "model_seconds": 11.721,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "real_estate_properties",
+      "validation_index": 1030,
+      "tables": [
+        "Other_Available_Features",
+        "Other_Property_Features",
+        "Properties"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(DISTINCT feature_id) FROM Other_Available_Features",
+          "model_seconds": 8.615,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "singer",
+      "validation_index": 1021,
+      "tables": [
+        "singer",
+        "song"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT T1.Name FROM singer AS T1 INNER JOIN song AS T2 ON T1.Singer_ID = T2.Singer_ID WHERE T2.Sales > 300000",
+          "model_seconds": 4.023,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "singer",
+      "validation_index": 1016,
+      "tables": [
+        "singer",
+        "song"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT citizenship, MAX(Net_Worth_Millions) FROM singer GROUP BY citizenship",
+          "model_seconds": 1.302,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "student_transcripts_tracking",
+      "validation_index": 577,
+      "tables": [
+        "Addresses",
+        "Students",
+        "Student_Enrolment",
+        "Student_Enrolment_Courses"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(DISTINCT T1.address_id) FROM Addresses AS T1 INNER JOIN Students AS T2 ON T1.address_id = T2.current_address_id",
+          "model_seconds": 8.984,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "student_transcripts_tracking",
+      "validation_index": 534,
+      "tables": [
+        "Students",
+        "Student_Enrolment",
+        "Degree_Programs"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.first_name, T1.middle_name, T1.last_name, T1.student_id FROM Students AS T1 INNER JOIN Student_Enrolment AS T2 ON T1.student_id = T2.student_id INNER JOIN Degree_Programs AS T3 ON T2.degree_program_id = T3.degree_program_id WHERE T3.semester_id = 1",
+          "model_seconds": 9.721,
+          "status": "correctable_error"
+        },
+        {
+          "sql": "SELECT T1.first_name, T1.middle_name, T1.last_name, T1.student_id FROM Students AS T1 INNER JOIN Student_Enrolment AS T2 ON T1.student_id = T2.student_id INNER JOIN Degree_Programs AS T3 ON T2.degree_program_id = T3.degree_program_id WHERE T3.semester_id = 1",
+          "model_seconds": 6.067,
+          "status": "correctable_error"
+        }
+      ]
+    },
+    {
+      "database": "tvshow",
+      "validation_index": 604,
+      "tables": [
+        "Cartoon",
+        "TV_Channel",
+        "TV_series"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(TV_Channel.id) FROM TV_Channel WHERE TV_Channel.Language = 'English'",
+          "model_seconds": 7.517,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "tvshow",
+      "validation_index": 591,
+      "tables": [
+        "Cartoon",
+        "TV_Channel",
+        "TV_series"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.Title, T1.Directed_by FROM Cartoon AS T1 INNER JOIN TV_Channel AS T2 ON T1.Channel = T2.id ORDER BY T1.Original_air_date",
+          "model_seconds": 3.974,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "voter_1",
+      "validation_index": 689,
+      "tables": [
+        "AREA_CODE_STATE",
+        "CONTESTANTS",
+        "VOTES"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT T1.vote_id, T1.phone_number, T1.state FROM VOTES AS T1",
+          "model_seconds": 4.45,
+          "status": "match"
+        }
+      ]
+    },
+    {
+      "database": "voter_1",
+      "validation_index": 696,
+      "tables": [
+        "AREA_CODE_STATE",
+        "CONTESTANTS",
+        "VOTES"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(T1.vote_id) FROM VOTES AS T1 INNER JOIN AREA_CODE_STATE AS T2 ON T1.state = T2.state WHERE T2.state IN ('NY', 'CA')",
+          "model_seconds": 2.932,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "world_1",
+      "validation_index": 747,
+      "tables": [
+        "city",
+        "country",
+        "countrylanguage"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT DISTINCT T1.Name FROM country AS T1 INNER JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T2.Language = 'English' AND T2.Language = 'French'",
+          "model_seconds": 7.212,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "world_1",
+      "validation_index": 765,
+      "tables": [
+        "city",
+        "country",
+        "countrylanguage"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT AVG(T1.LifeExpectancy) FROM country AS T1 INNER JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T2.Language != 'English'",
+          "model_seconds": 3.2,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "wta_1",
+      "validation_index": 490,
+      "tables": [
+        "matches",
+        "players",
+        "rankings"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT hand, COUNT(*) FROM players GROUP BY hand",
+          "model_seconds": 7.042,
+          "status": "wrong_result"
+        }
+      ]
+    },
+    {
+      "database": "wta_1",
+      "validation_index": 441,
+      "tables": [
+        "matches",
+        "players",
+        "rankings"
+      ],
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(DISTINCT country_code) FROM players",
+          "model_seconds": 0.988,
+          "status": "match"
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "server": "llama.cpp b13559",
+    "quantization": "Q4_K_M",
+    "temperature": 0,
+    "context": 2048,
+    "max_generation": 220,
+    "threads": 2
+  }
+}

@@ -98,6 +98,23 @@ class WorkspaceTests(unittest.TestCase):
             self.assertFalse(app.exception)
             model.assert_not_called()
 
+    def test_paired_execution_reports(self):
+        def page():
+            from network_sql.views import evaluation_results
+            evaluation_results()
+        with patch("network_sql.llm.generate_sql") as model:
+            app = AppTest.from_function(page).run()
+            app.toggle[1].set_value(True).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(list(app.dataframe[0].value["After correction"]), ["21 / 40", "23 / 40"])
+            self.assertEqual(len(app.dataframe[1].value), 40)
+            app.checkbox[0].check().run()
+            self.assertEqual(len(app.dataframe[1].value), 8)
+            app.selectbox[0].select("Qwen 1.5B challenge").run()
+            self.assertEqual(app.metric[0].value, "1/9")
+            self.assertFalse(app.exception)
+            model.assert_not_called()
+
     def test_reports_show_saved_failures_without_model_calls(self):
         def page():
             from network_sql.views import evaluation_results

@@ -18,14 +18,20 @@ The test covers all 1,034 public [Spider validation questions](https://huggingfa
 
 At equal initial budgets, hybrid retrieval covered five more questions than keyword search. Graph traversal recovered another seven while adding 0.18 tables per question on average. Schemas with three or fewer tables are always shown in full. The old keyword modes take up to three positive matches and fall back to the entire catalog when there are none. The full-schema baseline has perfect table coverage by construction.
 
-## SQL execution on a small local model
+## SQL execution on two local models
 
-We used Qwen2.5-Coder-0.5B-Instruct Q4_K_M on CPU. The sample contains two eligible validation questions per database, using seed 42, sorted database IDs and shuffled validation rows within each database. Eligible references run under the app's SQLite restrictions and return 1–100 rows. The scorer compares rows as multisets, including duplicates, unless the reference has a top-level ORDER BY. It then requires the same order. Column position matters and column labels are ignored.
+We ran both Qwen2.5-Coder-Instruct models on CPU with Q4_K_M quantization. Both runs used the same 40 validation questions, the same tables from hybrid retrieval with graph traversal and the same scoring rules. The sample contains two eligible validation questions per database, using seed 42, sorted database IDs and shuffled validation rows within each database. Eligible references run under the app's SQLite restrictions and return 1–100 rows. The scorer compares rows as multisets, including duplicates, unless the reference has a top-level ORDER BY. It then requires the same order. Column position matters and column labels are ignored.
 
-- **21 of 40** matched on the first attempt. Median model time including corrections was 2.58 seconds per question on this machine.
-- **21 of 40** matched after one optional correction. There were 52 calls in total. Nine of the 12 corrections repeated the same SQL. One changed an execution error into a runnable but incorrect query.
-- The final 19 misses comprised 11 execution errors and 8 incorrect results. This is a small diagnostic sample with eligibility filtering. It is not an official Spider score or a production accuracy estimate.
-- On the separate [network challenge](qwen-challenge.json), the application resolved one missing-date clarification. The model missed the other eight cases, including both unsupported network metrics. This small model is useful for testing the integration but unreliable for unattended analysis.
+| Model | First attempt | After correction | Calls | Median seconds per question | Final execution errors | Wrong rows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [0.5B](spider-execution.json) | 21 / 40 | 21 / 40 | 52 | 2.58 | 11 | 8 |
+| [1.5B](spider-execution-1.5b.json) | 23 / 40 | 23 / 40 | 48 | 5.15 | 8 | 9 |
+
+Both models matched 18 questions. The larger model got five more right and missed three that the smaller model solved. Its median model time per question roughly doubled, including correction calls. The correction step retried eligible execution errors once and recovered zero matches across 20 retries. Neither model retried a query that ran successfully but returned the wrong rows.
+
+This is a small, filtered diagnostic sample. The two additional matches do not establish that the larger model generalizes better. These figures are separate from official Spider scoring.
+
+On the synthetic network challenge, [0.5B](qwen-challenge.json) and [1.5B](qwen-challenge-1.5b.json) used the same prompt hashes and database snapshot. Both scored 1/9. The application supplied the correct clarification about a missing date. Both models missed all six requests for rows and both requests for unavailable metrics. Keep human review enabled.
 
 ## Reproduce
 
@@ -36,7 +42,9 @@ python -m network_sql.assets embeddings spider
 python -m network_sql.benchmark_retrieval
 ```
 
-For the execution sample, download [spider_data.zip](https://huggingface.co/datasets/HAL-9001/spider-databases/blob/main/spider_data.zip) to `sources/spider_data.zip`. The scorer verifies the archive digest, then reads only the selected SQLite files. Use the [Qwen GGUF file](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/blob/ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf) and llama.cpp b13559 to reproduce the recorded setup. In one terminal, run
+For the execution sample, download [spider_data.zip](https://huggingface.co/datasets/HAL-9001/spider-databases/blob/main/spider_data.zip) to `sources/spider_data.zip`. The scorer verifies the archive digest, then reads only the selected SQLite files. Use llama.cpp b13559 with either [Qwen 0.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/blob/ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf) or [Qwen 1.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/blob/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf). The larger file has SHA-256 digest `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046`. To compare the models, run both terminals once per model. Save the first reports elsewhere before repeating with `0.5b` replaced by `1.5b` in the filename, alias and model environment variable.
+
+Start the model in one terminal.
 
 ```sh
 llama-server -m sources/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf --host 127.0.0.1 --port 19091 --threads 2 -c 2048 -np 1 --temp 0 --seed 42 --n-predict 220 --alias qwen2.5-coder-0.5b-instruct

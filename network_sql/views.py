@@ -3,6 +3,7 @@ import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from statistics import median
 
 import pandas as pd
 import streamlit as st
@@ -72,19 +73,33 @@ def evaluation_results():
             "Mean tables": round(row["tables"]/total, 2),
             "Multi-table coverage": f"{row['multi_complete']/data['multi_table']:.1%}"
         } for key, row in data["scores"].items()]), hide_index=True)
-    execution = ROOT / "benchmarks/spider-execution.json"
-    if execution.is_file() and st.toggle("Show Spider SQL execution sample"):
-        data = json.loads(execution.read_text())
-        st.caption(f"{data['model']} · Two eligible questions per database. Each generated query was checked against reference rows.")
-        first, final, calls = st.columns(3)
-        first.metric("First attempt", f"{data['initial_matches']} / {data['questions']}")
-        final.metric("After correction", f"{data['final_matches']} / {data['questions']}")
-        calls.metric("Model calls", data["calls"])
+    executions = [ROOT / "benchmarks" / name for name in
+                  ("spider-execution.json", "spider-execution-1.5b.json")]
+    if all(path.is_file() for path in executions) and st.toggle("Show Spider SQL execution sample"):
+        reports = [json.loads(path.read_text()) for path in executions]
+        st.caption("Two eligible questions per database. Matches require the reference rows. "
+                   "Median model time includes correction calls.")
         st.dataframe(pd.DataFrame([{
-            "Database": row["database"], "Validation row": row["validation_index"],
-            "First attempt": row["attempts"][0]["status"], "Final": row["attempts"][-1]["status"],
-            "Calls": len(row["attempts"])
-        } for row in data["results"]]), hide_index=True)
+            "Model": run["model"],
+            "First attempt": f"{run['initial_matches']} / {run['questions']}",
+            "After correction": f"{run['final_matches']} / {run['questions']}",
+            "Calls": run["calls"],
+            "Median seconds": round(median(sum(a["model_seconds"] for a in r["attempts"])
+                                           for r in run["results"]), 2)
+        } for run in reports]), hide_index=True)
+        rows = {}
+        for label, run in zip(("0.5B", "1.5B"), reports):
+            for result in run["results"]:
+                index = result["validation_index"]
+                item = rows.setdefault(index, {"Database": result["database"], "Validation row": index})
+                attempt = result["attempts"][-1]
+                item[label] = attempt["status"]
+                item[f"{label} SQL"] = attempt.get("sql", "")
+        frame = pd.DataFrame(rows.values())
+        if st.checkbox("Only show questions matched by one model"):
+            frame = frame[(frame["0.5B"] == "match") != (frame["1.5B"] == "match")]
+        st.dataframe(frame[["Database", "Validation row", "0.5B", "1.5B", "0.5B SQL", "1.5B SQL"]],
+                     hide_index=True)
     comparison = Path("data/querylens-evaluation.json")
     if comparison.is_file():
         if st.toggle("Show QueryLens Olist retrieval comparison"):
@@ -97,7 +112,8 @@ def evaluation_results():
     candidates = {
         "Development baseline": ROOT / "benchmarks" / "baseline.json",
         "Challenge baseline": ROOT / "benchmarks" / "challenge-baseline.json",
-        "Qwen local challenge": ROOT / "benchmarks" / "qwen-challenge.json",
+        "Qwen 0.5B challenge": ROOT / "benchmarks" / "qwen-challenge.json",
+        "Qwen 1.5B challenge": ROOT / "benchmarks" / "qwen-challenge-1.5b.json",
         "Latest development run": Path("data/model-evaluation.json"),
         "Latest challenge run": Path("data/challenge-evaluation.json"),
         "Orion reference checks": Path("data/orion-reference.json"),

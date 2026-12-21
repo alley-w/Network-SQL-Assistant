@@ -1,6 +1,6 @@
 # Network SQL Assistant
 
-Ask questions about network monitoring data, an Olist e-commerce snapshot or a custom SQLite or PostgreSQL database. Generate SQL from MySQL and SQL Server exports for review. The Streamlit app and CLI share schema discovery, SQL generation and restricted execution. Network monitoring remains the default, including SolarWinds Orion snapshot support.
+Ask questions about network monitoring data, an Olist e-commerce snapshot or your own SQLite, PostgreSQL, MySQL or SQL Server tables. You can also generate SQL from MySQL and SQL Server schema exports without connecting to a server. The Streamlit app and CLI share schema discovery, SQL generation and restricted execution. Network monitoring remains the default, including SolarWinds Orion snapshot support.
 
 ## Choose a database
 
@@ -9,8 +9,10 @@ Ask questions about network monitoring data, an Olist e-commerce snapshot or a c
 | Network monitoring | Default demo or `NETWORK_DB_PATH` | Configured model with network metric definitions and UTC rules |
 | Olist | Import the Kaggle ZIP below | Local QueryLens classifier or configured model |
 | Custom SQLite | Set `ASSISTANT_SQLITE_PATH` or use CLI `--sqlite FILE` | Configured model with discovered tables, columns and join keys |
-| MySQL | Set `ASSISTANT_MYSQL_DDL` or use `--source mysql --ddl FILE` | Schema-only generation with MySQL quoting |
-| SQL Server | Set `ASSISTANT_TSQL_DDL` or use `--source tsql --ddl FILE` | Schema-only generation with T-SQL syntax |
+| MySQL 8 | Set `ASSISTANT_MYSQL_DSN` | Live discovery and execution in one database with `mysql-live` |
+| SQL Server | Set `ASSISTANT_TSQL_ODBC` and optionally `ASSISTANT_TSQL_SCHEMA` | Live discovery and execution in one schema with `tsql-live` |
+| MySQL export | Set `ASSISTANT_MYSQL_DDL` or use `--source mysql --ddl FILE` | Schema-only generation with MySQL quoting |
+| SQL Server export | Set `ASSISTANT_TSQL_DDL` or use `--source tsql --ddl FILE` | Schema-only generation with T-SQL syntax |
 | PostgreSQL | Set `ASSISTANT_POSTGRES_DSN` and optionally `ASSISTANT_PG_SCHEMA` | Configured model with PostgreSQL syntax and a single reporting schema |
 
 Run `docker compose up --build -d web`, open [the workspace](http://localhost:8501) and choose **Database** in the sidebar. Explore the schema, generate SQL, review the retrieved tables and joins, then run the query. Results include CSV export and a chart when there is one unique label column and one numeric measure. Changing databases clears prior SQL, results and follow-up context.
@@ -26,12 +28,30 @@ ASSISTANT_POSTGRES_DSN=postgresql://report_reader@db.example.com:5432/analytics?
 ASSISTANT_PG_SCHEMA=reporting
 ```
 
-The optional `ASSISTANT_TABLES` setting is a comma-separated list of exact table names. It applies to all custom sources, so use matching configurations or separate deployments when their allowlists differ. Blank includes all readable application tables in the selected source. For live sources, the explorer shows rows locally. The provider receives the question and the selected schema, including names and types. Credentials and row samples are excluded from the generated prompt.
+For MySQL 8, use a dedicated account with direct SELECT grants on the intended tables. The adapter rejects other grants and role assignments. Percent-encode the username and password in the URL. Outside localhost, PyMySQL requires TLS with certificate and hostname verification. Set `ASSISTANT_MYSQL_CA` for a private certificate authority.
 
-Preview a custom prompt without credentials or a model call, then try a configured provider. The CLI executes generated SQL only with `--execute`.
+```dotenv
+ASSISTANT_MYSQL_DSN=mysql://report_reader:REPLACE_ME@db.example.com:3306/analytics
+ASSISTANT_MYSQL_CA=/sources/mysql-ca.pem
+```
+
+For SQL Server, grant a dedicated user SELECT only on intended tables in one schema. The adapter checks for owner, writer and table modification rights. SQL Server relies on the permissions you grant. Configure encryption and certificate verification in the ODBC driver. This example requires Microsoft ODBC Driver 18 installed on the machine running Python.
+
+```dotenv
+ASSISTANT_TSQL_ODBC='Driver={ODBC Driver 18 for SQL Server};Server=tcp:db.example.com,1433;Database=analytics;UID=report_reader;PWD=REPLACE_ME;Encrypt=yes;TrustServerCertificate=no'
+ASSISTANT_TSQL_SCHEMA=reporting
+```
+
+The Docker image includes unixODBC and FreeTDS. For that driver, use a FreeTDS connection string and configure its trusted CA and hostname checks before connecting remotely. You can list installed drivers with `docker compose run --rm lab python -c "import pyodbc; print(pyodbc.drivers())"`. CI uses Microsoft ODBC with Windows LocalDB. Remote TLS and FreeTDS connections require separate verification in your environment.
+
+Keep credentials in your local environment and never commit them. Restart the web service after changing settings. The optional `ASSISTANT_TABLES` setting is a comma-separated list of exact table names. It applies to all custom sources, so use matching configurations or separate deployments when their allowlists differ. Blank includes all readable application tables in the selected source. For live sources, the explorer shows rows locally. The provider receives the question and the selected schema, including names and types. Credentials and row samples are excluded from the generated prompt.
+
+Use `--preview` to inspect a prompt without contacting a model. Live sources still connect to the database for metadata. The CLI executes generated SQL only with `--execute`.
 
 ```sh
 docker compose run --rm lab python generate.py --sqlite /sources/shop.db --preview "Total orders by customer city"
+docker compose run --rm lab python generate.py --source mysql-live --preview "Which products had the most orders?"
+docker compose run --rm lab python generate.py --source tsql-live --preview "Which sites have the most devices?"
 docker compose run --rm lab python generate.py --source postgres --retrieval graph "Which regions have the highest receipts?"
 ```
 
@@ -59,7 +79,7 @@ docker compose run --rm lab python generate.py --sqlite /sources/shop.db --retri
 
 With embeddings installed, the web app defaults to **Hybrid + graph** on sources that use schema retrieval. `semantic` selects the three most similar tables. `hybrid` averages embedding cosine similarity and normalized BM25. `hybrid-graph` also adds intermediate tables. Retrieval runs locally. Generation sends the question, selected schema and any matching definitions to the configured model. The original network and offline Olist workflows retain their own prompts or planner.
 
-For company-specific metrics, set `ASSISTANT_GLOSSARY=/sources/glossary.json`. Each key is a source type such as `sqlite`, `postgres`, `mysql`, `tsql` or `olist`. Use trusted definitions for the active database only. For example, a shop with an invoices table might use the following file.
+For company-specific metrics, set `ASSISTANT_GLOSSARY=/sources/glossary.json`. Each key is a source type such as `sqlite`, `postgres`, `mysql-live`, `tsql-live`, `mysql`, `tsql` or `olist`. Use trusted definitions for the active database only. For example, a shop with an invoices table might use the following file.
 
 ```json
 {
@@ -79,10 +99,9 @@ For eligible SQL errors, the browser offers **Suggest corrected SQL**. It sends 
 
 ### Benchmark results
 
-On [1,034 Spider validation questions](benchmarks/README.md), hybrid retrieval with graph traversal selected every required table 1,014 times. A separate execution check using a small local Qwen model matched reference results for 21 of 40 questions. The 12 extra correction calls produced no additional matches. See **Evaluation results** for the recorded comparisons and the [reproduction instructions](benchmarks/README.md) for the exact model, sample selection, limitations and commands.
+On [1,034 Spider validation questions](benchmarks/README.md), hybrid retrieval with graph traversal selected every required table 1,014 times. In a separate paired sample of 40 eligible questions, Qwen2.5-Coder 0.5B matched 21 reference results and 1.5B matched 23. Median model time increased from 2.58 to 5.15 seconds. A correction attempt added no matches for either model. Open **Evaluation results** to compare generated queries or read the [reproduction instructions](benchmarks/README.md).
 
-
-**Scope.** Custom connections support ordinary SQLite tables and readable PostgreSQL tables in one schema. Views, arbitrary functions, cross-database joins and other engines need additional support. PostgreSQL uses SQLGlot validation, schema qualification, a read-only transaction, short timeouts and a 100-row result cap. Use database permissions and trusted reporting schemas as the access boundary. The web app is for local use and has no authentication.
+**Scope.** Custom sources support ordinary tables in a single database or schema. Views, arbitrary functions, cross-database joins and other engines need additional support. Server adapters validate SQL, qualify tables, limit query time and return up to 100 rows. PostgreSQL and MySQL use read-only transactions. Use database permissions and trusted reporting schemas as the access boundary. The web app is for local use and has no authentication.
 
 ### Try QueryLens without an API key
 
@@ -102,6 +121,8 @@ The original QueryLens planner uses a TF-IDF classifier, latent semantic indexin
 
 `python -m unittest discover -v` runs the offline tests with the installed requirements. For an optional disposable PostgreSQL integration test on a supported Linux host, install `pgserver==0.1.4` and run `TEST_EMBEDDED_POSTGRES=1 python -m unittest tests.test_postgres -v`. This test provisions its own reporting role and never uses an existing database. The Olist integration check runs when its local snapshot exists.
 
+GitHub Actions provisions disposable MySQL and SQL Server LocalDB databases and runs the same four reporting tests against each. These cover discovery and joins, CLI review and execution with a stubbed model, row limits, invalid columns and rejection of unauthorized queries. The fixtures never use application credentials.
+
 SQLBot is an architectural reference. The application contains no copied SQLBot code.
 
 ## Project structure
@@ -112,6 +133,9 @@ network_sql/
   workspace.py         # Source selection, prompts and execution routing
   catalog.py           # SQLite discovery, ranking and foreign-key traversal
   postgres.py          # PostgreSQL discovery and restricted execution
+  mysql.py             # MySQL reporting connections
+  sqlserver.py         # SQL Server reporting connections
+  reporting.py         # Shared MySQL and SQL Server query validation
   database.py          # Schema and synthetic seed data
   dates.py             # Deterministic date clarification
   llm.py               # Prompt construction and model HTTP client
@@ -128,8 +152,7 @@ benchmarks/            # Recorded baseline reports
 app.py, ui.py, ...      # Small entry points; existing commands still work
 ```
 
-The UI and CLI share the same package code. Model calls live in `llm.py`;
-SQLite restrictions live in `executor.py` and PostgreSQL restrictions in `postgres.py`. Evaluations import
+The UI and CLI share the same package code. Model calls live in `llm.py`. Each adapter applies its own execution restrictions. Evaluations import
 these same components. Keep framework code in the UI so it does not become a
 dependency of the database or executor.
 
