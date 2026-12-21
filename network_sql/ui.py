@@ -94,7 +94,7 @@ def ask_question(source):
     if answer.get("description"):
         st.caption(answer["description"])
     with st.expander("Retrieved schema and join keys"):
-        st.code(describe(source.catalog, answer["tables"], source.kind), language="text")
+        st.code(describe(source.catalog, answer["tables"], source.dialect), language="text")
         if "messages" in answer:
             st.caption("Model instructions and definitions")
             st.text(answer["messages"][0]["content"].split("Schema:\n")[0])

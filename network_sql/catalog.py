@@ -44,13 +44,17 @@ def sqlite_catalog(path):
         return result
 
 
+def quote_for(name, dialect):
+    if dialect == "mysql":
+        return "`" + name.replace("`", "``") + "`"
+    if dialect == "tsql":
+        return "[" + name.replace("]", "]]") + "]"
+    return quote(name)
+
+
 def describe(catalog, tables, dialect="sqlite"):
     def identifier(name):
-        if dialect == "mysql":
-            return "`" + name.replace("`", "``") + "`"
-        if dialect == "tsql":
-            return "[" + name.replace("]", "]]") + "]"
-        return quote(name)
+        return quote_for(name, dialect)
 
     lines = []
     for name in tables:

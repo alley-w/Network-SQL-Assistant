@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from network_sql.executor import execute_query
-from network_sql.catalog import describe, quote
+from network_sql.catalog import describe, quote_for
 from network_sql.source import database_path, dataset_caption
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,13 +20,15 @@ def explore_data(source=None):
         st.caption(source.caption)
         if source.review_only:
             st.write("These table definitions were imported from a file. No database rows are available.")
-            st.code(describe(source.catalog, list(source.catalog), source.kind), language="text")
+            st.code(describe(source.catalog, list(source.catalog), source.dialect), language="text")
             return
         st.write("Choose a table to preview up to 20 rows. No model request is made.")
         table = st.selectbox("Table", list(source.catalog))
-        st.code(describe(source.catalog, list(source.catalog)), language="text")
+        st.code(describe(source.catalog, list(source.catalog), source.dialect), language="text")
         try:
-            result = source.execute(f"SELECT * FROM {quote(table)} LIMIT 20", [table])
+            name = quote_for(table, source.dialect)
+            sql = f"SELECT TOP (20) * FROM {name}" if source.dialect == "tsql" else f"SELECT * FROM {name} LIMIT 20"
+            result = source.execute(sql, [table])
             st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
         except (ValueError, sqlite3.Error) as error:
             st.warning(str(error))

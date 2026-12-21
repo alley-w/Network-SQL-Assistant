@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--preview", action="store_true", help="Print the prompt without contacting a model")
     parser.add_argument("--execute", action="store_true", help="Run SQL with enforced read-only access")
     parser.add_argument("--reference-date", help="UTC reference date in YYYY-MM-DD format")
-    parser.add_argument("--source", choices=["network", "olist", "sqlite", "postgres", "mysql", "tsql"])
+    parser.add_argument("--source", choices=["network", "olist", "sqlite", "postgres", "mysql", "tsql", "mysql-live", "tsql-live"])
     parser.add_argument("--ddl", metavar="FILE", help="MySQL or SQL Server CREATE TABLE export for review only")
     parser.add_argument("--sqlite", metavar="FILE", help="Inspect a custom SQLite file in read-only mode")
     parser.add_argument("--retrieval", choices=["graph", "ranked", "full", "semantic", "hybrid", "hybrid-graph"], default="graph")

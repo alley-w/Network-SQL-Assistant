@@ -2,3 +2,5 @@ streamlit==1.67.0
 psycopg[binary]==3.2.13
 sqlglot==27.29.0
 model2vec==0.13.0
+PyMySQL[rsa]==1.2.4
+pyodbc==5.5.0
