@@ -46,6 +46,8 @@ def mysql():
 @contextmanager
 def sqlserver():
     import pyodbc
+    # A NO REVERT impersonation must never be reused by the next connection.
+    pyodbc.pooling = False
     driver = next(d for d in reversed(pyodbc.drivers()) if d.startswith("ODBC Driver ") and d.endswith(" for SQL Server"))
     instance = "QueryLens" + secrets.token_hex(5)
     subprocess.run(["sqllocaldb", "create", instance, "-s"], check=True)
@@ -64,8 +66,9 @@ def sqlserver():
         def as_reader(*args, **kwargs):
             # LocalDB uses the runner's Windows identity. Drop to the reporting
             # user on each real ODBC connection before the adapter sees it.
-            conn = real_connect(*args, **kwargs)
+            conn = real_connect(*args, **{**kwargs, "autocommit": True})
             conn.execute("EXECUTE AS USER = 'report_reader' WITH NO REVERT")
+            conn.autocommit = kwargs.get("autocommit", False)
             return conn
 
         with patch.dict(os.environ, {"ASSISTANT_TSQL_ODBC": connstr + "querylens"}), \
@@ -82,6 +85,13 @@ if __name__ == "__main__":
     kind = sys.argv[1]
     with {"mysql-live": mysql, "tsql-live": sqlserver}[kind](), patch.dict(os.environ, {"QL_FIXTURE_KIND": kind}):
         suite = unittest.defaultTestLoader.loadTestsFromName("tests.test_reporting.ReportingServerTests")
-        result = unittest.TextTestRunner(verbosity=2).run(suite)
+        class FixtureResult(unittest.TextTestResult):
+            def addError(self, test, err):
+                # Only the disposable runner may expose underlying driver errors.
+                if err[1].__context__ is not None:
+                    err[1].__suppress_context__ = False
+                super().addError(test, err)
+
+        result = unittest.TextTestRunner(verbosity=2, resultclass=FixtureResult).run(suite)
         if result.skipped or not result.wasSuccessful():
             sys.exit(1)
