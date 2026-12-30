@@ -4,7 +4,6 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import sqlite3
 import subprocess
 
 from network_sql.catalog import describe, retrieve, sqlite_catalog
@@ -13,7 +12,7 @@ from network_sql.ddl import DIALECTS, load_ddl
 from network_sql.executor import FUNCTIONS, TABLES, execute_query
 from network_sql.llm import build_messages
 from network_sql.glossary import definitions
-from network_sql.source import database_path, dataset_caption
+from network_sql.source import database_path, dataset_caption, read_only_connection
 
 ROOT = Path(__file__).resolve().parents[1]
 OLIST = ROOT / "data/olist.db"
@@ -65,7 +64,7 @@ class Workspace:
 
     def prompt(self, question, reference=None, mode="graph"):
         if self.kind == "network":
-            with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            with closing(read_only_connection(self.path)) as db:
                 return build_messages(db, question, reference), list(self.catalog)
         resolved = resolve_question(question, reference)
         glossary, required = definitions(self.kind, self.catalog, resolved)
@@ -124,11 +123,15 @@ class Workspace:
         return result
 
 
+def network_workspace(path, caption):
+    """Use the same selected snapshot for discovery, prompt construction and execution."""
+    catalog = {t: info for t, info in sqlite_catalog(path).items() if t in TABLES}
+    return Workspace("network", catalog, caption, path)
+
+
 def open_workspace(kind="network", *, sqlite_path=None, ddl_path=None):
     if kind == "network":
-        path = database_path()
-        catalog = {t: info for t, info in sqlite_catalog(path).items() if t in TABLES}
-        return Workspace(kind, catalog, dataset_caption(), path)
+        return network_workspace(database_path(), dataset_caption())
     if kind in DIALECTS:
         path = ddl_path or os.getenv(f"ASSISTANT_{kind.upper()}_DDL", "")
         source = Workspace(kind, load_ddl(path, kind), DIALECTS[kind] + " · SQL review only")

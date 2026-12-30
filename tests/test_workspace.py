@@ -76,6 +76,37 @@ class CustomSourceTests(unittest.TestCase):
             self.assertFalse(app.code)
             self.assertEqual(app.text_area[0].value, "")
 
+    def test_operations_snapshot_and_custom_source_stay_separate(self):
+        app_path = str(Path(__file__).resolve().parents[1] / "ui.py")
+        with patch("network_sql.ui.generate_sql", side_effect=[
+            "SELECT COUNT(*) FROM alert_occurrences", "SELECT SUM(quantity) FROM loans"
+        ]) as model:
+            app = AppTest.from_file(app_path).run()
+            app.selectbox(key="dataset").select("SolarWinds operations demo").run()
+            app.radio(key="question_mode").set_value("Ask a model").run()
+            app.text_area[0].input("How many alerts?").run()
+            app.button[0].click().run()
+            self.assertIn("alert_occurrences", app.session_state.answer["tables"])
+            self.assertNotIn("snapshot_metadata", app.session_state.answer["tables"])
+            app.button[1].click().run()
+            self.assertEqual(app.dataframe[0].value.iloc[0, 0], 12)
+
+            app.selectbox(key="active_database").select("sqlite").run()
+            for key in ("answer", "result", "generation_cache", "question_mode"):
+                self.assertNotIn(key, app.session_state)
+            app.text_area[0].input("Total loans?").run()
+            app.button[0].click().run()
+            self.assertNotIn("alert_occurrences", model.call_args.args[0][0]["content"])
+            app.button[1].click().run()
+            self.assertEqual(app.dataframe[0].value.iloc[0, 0], 8)
+
+            app.selectbox(key="active_database").select("network").run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.dataframe)
+            self.assertEqual(app.selectbox(key="dataset").value, "SolarWinds operations demo")
+            self.assertEqual(app.radio(key="question_mode").value, "Guided offline demo")
+            self.assertEqual(model.call_count, 2)
+
     @unittest.skipUnless(OLIST.is_file(), "Requires the optional Olist snapshot")
     def test_olist_offline_followup(self):
         source = open_workspace("olist")

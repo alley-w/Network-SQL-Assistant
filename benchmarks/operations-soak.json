@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "duration_seconds": 1200,
+  "workers": 4,
+  "operational": true,
+  "queries": 30501,
+  "report_reads": 30501,
+  "report_writes": 2374,
+  "demo_preparations": 2374,
+  "operational_queries": 30762,
+  "scope": "Concurrent service reads, demo setup, and atomic report publishing; no model calls or live Orion access.",
+  "coverage_note": "20-minute check ran during implementation. Subsequent import, display, and trigger-date changes passed the final unit/UI suite; this is not a load test of live Orion or model generation."
+}

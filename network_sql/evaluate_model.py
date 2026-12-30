@@ -15,9 +15,12 @@ from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
 from network_sql.dates import ClarificationRequired
 from network_sql.source import validate_schema
+from network_sql.evaluation_io import validate_cases, write_report
 
 
-def evaluate_cases(path, cases, generate=generate_sql):
+def evaluate_cases(path, cases, generate=None):
+    validate_cases(cases)
+    generate = generate if generate is not None else generate_sql
     results = []
     for case in cases:
         started = time.monotonic()
@@ -69,6 +72,32 @@ def evaluate_cases(path, cases, generate=generate_sql):
             "accuracy": passed / len(results) if results else 0, "results": results}
 
 
+
+def evaluate_reference_cases(path, cases):
+    """Verify supplied SQL directly, independent of language-model/date handling."""
+    validate_cases(cases)
+    results = []
+    for case in cases:
+        if case.get('expected_status') == 'unsupported' or 'sql' not in case:
+            raise ValueError('Reference execution requires answerable cases with SQL.')
+        started = time.monotonic()
+        result = {'id': case['id'], 'question': case['question'],
+                  'expected_status': 'rows', 'expected_rows': case['expected_rows'],
+                  'reference_sql': case['sql'], 'decision_source': 'reference_sql'}
+        try:
+            actual = execute_query(path, case['sql'])
+            result.update(actual_rows=actual['rows'], truncated=actual['truncated'],
+                          status='pass' if not actual['truncated'] and actual['rows'] == case['expected_rows'] else 'wrong_result')
+        except ValueError as error:
+            result.update(status='execution_error', error=str(error))
+        result['latency_seconds'] = round(time.monotonic()-started, 3)
+        results.append(result)
+        print(f"{result['status'].upper()} {case['id']} (reference SQL)", flush=True)
+    passed = sum(row['status'] == 'pass' for row in results)
+    return {'total': len(results), 'passed': passed, 'accuracy': passed/len(results) if results else 0,
+            'categories': {'rows': {'total': len(results), 'passed': passed}, 'unsupported': {'total': 0, 'passed': 0}},
+            'results': results}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", default="data/model-evaluation.json")
@@ -77,25 +106,32 @@ def main():
     parser.add_argument("--reference-only", action="store_true", help="Check reference SQL without model calls; does not measure model accuracy")
     args = parser.parse_args()
     cases_file = Path(args.cases)
-    cases = json.loads(cases_file.read_text())
-    if not cases:
-        parser.error("Reference set is empty")
+    try:
+        cases = validate_cases(json.loads(cases_file.read_text()))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     if not args.reference_only and not all(os.environ.get(key, "").strip() for key in ("LLM_BASE_URL", "LLM_MODEL")):
         parser.error("Configure LLM_BASE_URL and LLM_MODEL in .env first")
     skipped = 0
+    unsupported_skipped = 0
+    missing_sql = 0
     selected = cases
     if args.reference_only:
         selected = [case for case in cases if "sql" in case and case.get("expected_status") != "unsupported"]
         skipped = len(cases) - len(selected)
+        unsupported_skipped = sum(case.get("expected_status") == "unsupported" for case in cases)
+        missing_sql = skipped - unsupported_skipped
         if not selected:
             parser.error("No answerable reference SQL cases are available")
-        print(f"Checking {len(selected)} reference SQL queries; {skipped} unsupported cases are not tested. No model calls.")
+        print(f"Checking {len(selected)} reference SQL queries; {unsupported_skipped} unsupported cases and {missing_sql} cases without reference SQL are not tested. No model calls.")
     else:
         print(f"Evaluating {len(cases)} questions; at most one model request per question.", flush=True)
+    database_hash = None
     def run(path):
+        nonlocal database_hash
+        database_hash = hashlib.sha256(Path(path).read_bytes()).hexdigest()
         if args.reference_only:
-            responses = iter(case["sql"] for case in selected)
-            return evaluate_cases(path, selected, generate=lambda messages: next(responses))
+            return evaluate_reference_cases(path, selected)
         return evaluate_cases(path, selected)
     if args.database:
         path = Path(args.database)
@@ -109,10 +145,7 @@ def main():
             seed(path)
             report = run(path)
     mode = "reference_sql" if args.reference_only else "model"
-    if args.reference_only:
-        for result in report["results"]:
-            result["decision_source"] = "reference_sql"
-    report.update(evaluation_mode=mode, unsupported_cases_not_tested=skipped,
+    report.update(evaluation_mode=mode, unsupported_cases_not_tested=unsupported_skipped, reference_cases_missing_sql=missing_sql, database_sha256=database_hash,
                   database_source="explicit_snapshot" if args.database else "synthetic_demo")
     report.update(created_at=datetime.now(timezone.utc).isoformat(),
                   model=None if args.reference_only else os.environ["LLM_MODEL"],
@@ -120,8 +153,7 @@ def main():
                   cases_file=cases_file.name,
                   scope=("Reference SQL verification only; no model accuracy or unsupported-request handling measured." if args.reference_only else "Development-question evaluation on a selected dataset; not production accuracy."))
     destination = Path(args.report)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(report, indent=2) + "\n")
+    write_report(destination, report)
     print(f"\n{report['passed']}/{report['total']} correct ({report['accuracy']:.0%}). Report: {destination}")
     return 0 if report["passed"] == report["total"] else 1
 

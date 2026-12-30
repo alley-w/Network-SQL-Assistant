@@ -6,6 +6,8 @@
 !evaluate.py
 !evaluate_model.py
 !exercises.sql
+!tools/
+!.streamlit/
 !querylens/
 !network_sql/
 !tests/
