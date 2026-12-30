@@ -51,6 +51,16 @@ class UITests(unittest.TestCase):
             self.assertEqual(app.dataframe[0].value.iloc[0, 0], 6)
             self.assertEqual(model.call_count, 2)
 
+    def test_review_shows_the_question_day_bounds_and_example_queries(self):
+        with patch("network_sql.ui.generate_sql", return_value="SELECT COUNT(*) FROM device_metrics"):
+            app = self.start()
+            app.text_area[0].input("How many samples on November 3, 2026 UTC?").run()
+            app.button[0].click().run()
+        self.assertFalse(app.exception)
+        shown = [m.value for m in app.markdown]
+        self.assertTrue(any(v.startswith("How many samples on November 3, 2026 UTC?") and "2026-11-04 00:00:00" in v for v in shown))
+        self.assertTrue(any("UNSUPPORTED" in t.value and "Example questions" in t.value for t in app.text))
+
     def test_missing_date_skips_model(self):
         with patch("network_sql.ui.generate_sql") as model:
             app = self.start()
@@ -131,6 +141,22 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(len(app.expander), 1)
             self.assertFalse(app.exception)
             model.assert_not_called()
+
+
+    def test_corrected_reports_show_the_first_attempt_score(self):
+        def page():
+            from network_sql.views import evaluation_results
+            evaluation_results()
+        rows = [{'question': 'Fixed', 'status': 'pass', 'generated_sql': 'SELECT 2',
+                 'first_attempt': {'status': 'execution_error', 'generated_sql': 'SELECT broken'}},
+                {'question': 'Right away', 'status': 'pass', 'generated_sql': 'SELECT 1'}]
+        report = {'total': 2, 'passed': 2, 'accuracy': 1.0, 'results': rows, 'first_attempt_passed': 1, 'model_calls': 3}
+        with patch('network_sql.views.load_report', return_value=report):
+            app = AppTest.from_function(page).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.metric[0].value, '2/2')
+        self.assertIn('First attempt: 1/2 · After one correction: 2/2 · Model calls: 3', [c.value for c in app.caption])
+        self.assertIn('SELECT broken', [c.value for c in app.code])
 
 
 class GuidedDemoTests(unittest.TestCase):

@@ -146,6 +146,9 @@ def evaluation_results():
         return
     st.caption("Evaluation mode: " + report.get("evaluation_mode", "historical model run"))
     st.metric("Questions passed", f"{passed}/{total}")
+    if "first_attempt_passed" in report:
+        st.caption(f"First attempt: {report['first_attempt_passed']}/{total} · After one correction: {passed}/{total}"
+                   f" · Model calls: {report.get('model_calls', 'unspecified')}")
     categories = report.get("categories") or {}
     labels = {"rows": "Correct query results", "unsupported": "Correct refusals",
               "clarification": "Application clarifications"}
@@ -168,4 +171,7 @@ def evaluation_results():
             if sql:
                 st.caption("Supplied reference SQL" if 'reference_sql' in result else "Model-generated SQL")
                 st.code(sql, language="sql")
+            if "first_attempt" in result:
+                st.caption("First attempt, before correction")
+                st.code(result["first_attempt"].get("generated_sql", ""), language="sql")
             st.json({key: value for key, value in result.items() if key not in {"generated_sql", "reference_sql"}})

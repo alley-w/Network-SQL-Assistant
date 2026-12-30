@@ -9,6 +9,7 @@ from unittest.mock import Mock
 from network_sql.database import seed
 from network_sql.evaluate_model import evaluate_cases
 from network_sql.evaluation_io import load_report, write_report
+from network_sql.network_prompt import examples
 
 
 class EvaluationTests(unittest.TestCase):
@@ -98,6 +99,82 @@ class EvaluationTests(unittest.TestCase):
             report = evaluate_cases(path, [{"id": "count", "question": "Count devices", "expected_rows": [[6]]}], fail)
             self.assertEqual(report["results"][0]["status"], "generation_error")
             self.assertEqual(report["passed"], 0)
+
+
+class CorrectionEvaluationTests(unittest.TestCase):
+    CASES = [
+        {"id": "fixed", "question": "Sample hosts?", "expected_rows": [[6]]},
+        {"id": "first_try", "question": "Count devices", "expected_rows": [[6]]},
+        {"id": "wrong_rows", "question": "Count sites", "expected_rows": [[3]]},
+        {"id": "still_broken", "question": "Broken twice", "expected_rows": [[1]]},
+        {"id": "gave_up", "question": "Abandoned", "expected_rows": [[1]]},
+        {"id": "refusal", "question": "Downtime?", "expected_status": "unsupported"},
+        {"id": "plausible", "question": "Uptime?", "expected_status": "unsupported"},
+    ]
+    REPLIES = {
+        "Sample hosts?": ["SELECT COUNT(DISTINCT hostname) FROM device_metrics", "SELECT COUNT(*) FROM devices"],
+        "Count devices": ["SELECT COUNT(*) FROM devices"],
+        "Count sites": ["SELECT 9"],
+        "Broken twice": ["SELECT hostname FROM device_metrics", "SELECT hostname FROM device_metrics"],
+        "Abandoned": ["SELECT hostname FROM device_metrics", "UNSUPPORTED"],
+        "Downtime?": ["SELECT minutes FROM outages", "UNSUPPORTED"],
+        "Uptime?": ["SELECT COUNT(*) FROM devices"],
+    }
+
+    def evaluate(self, **options):
+        remaining = {question: list(replies) for question, replies in self.REPLIES.items()}
+        self.prompts = []
+        self.question_index = 1 + 2 * len(examples({"sites", "devices", "device_metrics"}))
+
+        def generate(messages):
+            self.prompts.append(messages)
+            return remaining[messages[self.question_index]["content"]].pop(0)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "db"
+            seed(path)
+            report = evaluate_cases(path, self.CASES, generate, **options)
+            destination = Path(directory) / "report.json"
+            write_report(destination, report)
+            self.assertEqual(load_report(destination), report)
+        return report
+
+    def test_correction_is_off_by_default(self):
+        report = self.evaluate()
+        self.assertEqual(report["model_calls"], 7)
+        self.assertEqual([r["status"] for r in report["results"]],
+                         ["execution_error", "pass", "wrong_result", "execution_error", "execution_error", "wrong_abstention", "wrong_abstention"])
+        self.assertNotIn("first_attempt_passed", report)
+
+    def test_one_correction_is_scored_separately_from_the_first_attempt(self):
+        report = self.evaluate(repair=True)
+        self.assertEqual([r["status"] for r in report["results"]],
+                         ["pass", "pass", "wrong_result", "execution_error", "wrong_abstention", "pass", "wrong_abstention"])
+        self.assertEqual((report["first_attempt_passed"], report["passed"]), (1, 3))
+        self.assertEqual(report["model_calls"], 11)
+        # A query for a table that does not exist fails in the app too, so it earns the same single retry.
+        self.assertEqual(report["results"][5]["first_attempt"]["status"], "wrong_abstention")
+        fixed = report["results"][0]
+        self.assertEqual(fixed["first_attempt"]["status"], "execution_error")
+        self.assertIn("device_metrics", fixed["first_attempt"]["generated_sql"])
+        self.assertEqual(fixed["generated_sql"], "SELECT COUNT(*) FROM devices")
+        self.assertNotIn("first_attempt", report["results"][1])
+
+    def test_correction_prompt_keeps_the_original_context(self):
+        self.evaluate(repair=True)
+        first, second = [p for p in self.prompts if p[self.question_index]["content"] == "Sample hosts?"]
+        self.assertEqual(second[:-2], first)
+        self.assertIn("hostname is a column of devices", second[-1]["content"])
+
+    def test_status_counts_separate_wrong_rows_from_execution_errors(self):
+        self.assertEqual(self.evaluate()["statuses"],
+                         {"execution_error": 3, "pass": 1, "wrong_result": 1, "wrong_abstention": 2})
+
+    def test_repair_conflicts_with_reference_mode(self):
+        result = subprocess.run([sys.executable, "evaluate_model.py", "--reference-only", "--repair"],
+                                cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--repair needs model generation", result.stderr)
 
 
 class ReferencePipelineTests(unittest.TestCase):

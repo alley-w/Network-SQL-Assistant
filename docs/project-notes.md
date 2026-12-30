@@ -112,8 +112,9 @@ docker compose run --build --rm lab python generate.py --preview "Which devices 
 ```
 
 `generate.py` reads the database's table definitions and combines them with SQL
-instructions and your question. It sends schema and question, not metric rows.
-Reference answers in `examples.json` are not included in the prompt.
+instructions, a few fixed example questions and your question. It does not send
+metric rows. Reference answers from the evaluation files are not included in the
+prompt.
 
 Copy `.env.example` to `.env` and configure `LLM_BASE_URL`, `LLM_MODEL`, and,
 if your service needs one, `LLM_API_KEY`. Compose passes those values to the

@@ -6,14 +6,17 @@ from functools import partial
 from contextlib import closing
 from pathlib import Path
 
+from network_sql.catalog import sqlite_catalog
 from network_sql.extensions import OPTIONAL_COLUMNS
-from network_sql.repair import CorrectableQueryError
+from network_sql.repair import is_select, query_error
 
 TABLES = {"sites", "devices", "device_metrics"} | set(OPTIONAL_COLUMNS)
 FUNCTIONS = {"count", "avg", "sum", "min", "max", "round", "abs", "coalesce",
              "nullif", "ifnull", "date", "datetime", "strftime", "julianday",
              "row_number", "rank", "dense_rank", "lag", "lead",
              "unixepoch", "lower", "upper", "length", "substr", "substring"}
+
+CORRECTABLE = ("no such column:", "no such table:", "ambiguous column name:")
 
 
 def authorize(action, first, second, database, source, *, tables=TABLES, functions=FUNCTIONS):
@@ -55,12 +58,9 @@ def execute_query(path, sql, *, parameters=(), max_rows=100, timeout_seconds=2.0
             columns = [column[0] for column in cursor.description]
             rows = cursor.fetchmany(max_rows + 1)
         except sqlite3.Error as error:
-            if sql.lstrip().upper().startswith(("SELECT ", "WITH ")):
-                for prefix, hint in (("no such column:", "A column is missing. Check names and aliases."),
-                                     ("no such table:", "A table is missing. Check the listed tables."),
-                                     ("ambiguous column name:", "Qualify ambiguous column names.")):
-                    if str(error).startswith(prefix):
-                        raise CorrectableQueryError(hint) from None
+            if is_select(sql) and str(error).startswith(CORRECTABLE):
+                catalog = {t: info for t, info in sqlite_catalog(path).items() if t in tables}
+                raise query_error(str(error), catalog, sql) from None
             raise ValueError(f"Query rejected or stopped: {error}") from None
         displayed = rows[:max_rows]
         if any(isinstance(value, bytes) or (isinstance(value, float) and not math.isfinite(value)) for row in displayed for value in row):

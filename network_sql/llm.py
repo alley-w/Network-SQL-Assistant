@@ -1,46 +1,40 @@
 """Generate SQL for review, or run it with --execute and enforced restrictions."""
 import json
 import os
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from network_sql.dates import resolve_question
+from network_sql.extensions import OPTIONAL_COLUMNS
 from network_sql.metadata import read_metadata, METRIC_NOTES
-from network_sql.source import application_schema
+from network_sql.network_prompt import network_messages
+from network_sql.source import COLUMNS, application_schema
 
 
 def build_messages(db, question, reference_date=None):
     question = resolve_question(question, reference_date)
-    schema = application_schema(db)
+    present = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = present & {*COLUMNS, *OPTIONAL_COLUMNS}
     metric_note = METRIC_NOTES[read_metadata(db)["metric_kind"]]
-    return [
-        {"role": "system", "content": (
-            "Translate the user's network monitoring question into SQLite SQL. "
-            "Return exactly one SELECT query (WITH is allowed), without Markdown or explanation. "
-            "Never modify data. Use only the schema below. If the question cannot be answered "
-            "from this schema, return UNSUPPORTED. Do not invent tables or columns. "
-            "Timestamps are UTC text in YYYY-MM-DD HH:MM:SS format. CPU and memory are "
-            "percentages. A sample is not an incident or an outage. Use explicit date ranges; "
-            "if a relative date has no reference date, return UNSUPPORTED. "
-            "Response times are recorded averages in milliseconds; packet loss is a percentage, not a count. "
-            "Null response time means unavailable, not zero latency. Alert occurrences count triggers, not notifications. "
-            "Acknowledgment is not clearance, and clearance does not prove outage recovery. "
-            "Open means cleared_at IS NULL as of snapshot_context.snapshot_at; never use the system clock. "
-            "Compute alert ages against that explicit snapshot timestamp. Missing history is not downtime. "
-            "No outage durations or SLA availability can be derived from sparse measurements. Correlation is not root cause. "
-            "Use deterministic ordering for rankings, including a tie breaker. "
-            "Limit lists to 100 rows unless the user requests fewer.\n" + metric_note + "\n\nSchema:\n" + schema
-        )},
-        {"role": "user", "content": question},
-    ]
-
+    return network_messages(db, tables, application_schema(db), metric_note, question)
 
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, message, headers, new_url):
         # API credentials must stay at the configured endpoint.
         return None
+
+
+def clean_reply(text):
+    """Unwrap one Markdown block and normalize refusals; leave anything ambiguous for review."""
+    text = text.strip()
+    blocks = re.findall(r"```[^\S\n]*\w*[^\S\n]*\n(.*?)```", text, re.S)
+    if len(blocks) == 1 and text.count("```") == 2:
+        text = blocks[0].strip()
+    # No SELECT can begin with this word, even when an explanation follows it.
+    return "UNSUPPORTED" if re.match(r"[\W_]*UNSUPPORTED\b", text, re.I) else text
 
 
 def generate_sql(messages):
@@ -78,7 +72,7 @@ def generate_sql(messages):
         content = payload["choices"][0]["message"]["content"]
         if not isinstance(content, str) or not content.strip():
             raise ValueError
-        return content.strip()
+        return clean_reply(content)
     except (KeyError, IndexError, TypeError, ValueError):
         raise ValueError("Model service returned no text in the expected Chat Completions format.") from None
 

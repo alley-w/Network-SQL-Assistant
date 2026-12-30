@@ -59,6 +59,9 @@ def validate_report(report):
             raise ValueError('Report contains an invalid result status.')
         if not isinstance(result.get('question'), str):
             raise ValueError('Report question must be text.')
+        first = result.get('first_attempt', {'status': 'execution_error'})
+        if not isinstance(first, dict) or first.get('status') not in STATUSES or not isinstance(first.get('generated_sql', ''), str):
+            raise ValueError('Report contains an invalid first attempt.')
         for key in ('generated_sql', 'reference_sql'):
             if key in result and not isinstance(result[key], str):
                 raise ValueError('Report SQL must be text.')
@@ -68,6 +71,9 @@ def validate_report(report):
         accuracy = report['accuracy']
         if type(accuracy) not in (int, float) or not math.isfinite(accuracy) or not math.isclose(accuracy, passed / total if total else 0):
             raise ValueError('Report accuracy does not match its counts.')
+    if 'first_attempt_passed' in report and report['first_attempt_passed'] != sum(
+            row.get('first_attempt', row)['status'] == 'pass' for row in report['results']):
+        raise ValueError('Report first-attempt count does not match its results.')
     for key in ('scope', 'created_at', 'evaluation_mode'):
         if key in report and not isinstance(report[key], str):
             raise ValueError(f'Report {key} must be text.')

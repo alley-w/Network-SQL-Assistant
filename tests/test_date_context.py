@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from network_sql.database import seed
-from network_sql.dates import ClarificationRequired, resolve_question
+from network_sql.dates import ClarificationRequired, resolve_question, utc_day_bounds
 from network_sql.evaluate_model import evaluate_cases
 
 
@@ -31,6 +31,21 @@ class DateContextTests(unittest.TestCase):
 
     def test_explicit_date_unchanged(self):
         self.assertEqual(resolve_question("CPU on November 3, 2026"), "CPU on November 3, 2026")
+
+    def test_explicit_days_have_exact_bounds(self):
+        expected = [("2026-11-03", "2026-11-03 00:00:00", "2026-11-04 00:00:00")]
+        for text in ["on November 3, 2026 UTC?", "on Nov 3 2026", "on Nov. 3rd, 2026", "3 November 2026", "on 2026-11-03 UTC?",
+                     "November 3, 2026 and 2026-11-03"]:
+            with self.subTest(text=text):
+                self.assertEqual(utc_day_bounds(text), expected)
+        self.assertEqual(utc_day_bounds("2026-12-31")[0][2], "2027-01-01 00:00:00")
+        self.assertEqual([day for day, *_ in utc_day_bounds("from 2026-11-02 through 2026-11-04")], ["2026-11-02", "2026-11-04"])
+
+    def test_no_bounds_when_the_question_is_more_specific_or_incomplete(self):
+        for text in ["Count devices", "November 3, 2026 at 23:00 UTC", "from November 2 to November 4, 2026", "February 30, 2026",
+                     "in November 2026", "2026-13-01", "9999-12-31", "2026-11-03 at 5 pm", "samples 3 may 2026 devices or November 3"]:
+            with self.subTest(text=text):
+                self.assertEqual(utc_day_bounds(text), [])
 
     def test_clarification_skips_model(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -73,6 +73,30 @@ def tokens(text):
     return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
 
 
+def link_graph(catalog):
+    graph = {t: set() for t in catalog}
+    for t, info in catalog.items():
+        for _, target, _ in info.links:
+            if target in graph:
+                graph[t].add(target)
+                graph[target].add(t)
+    return graph
+
+
+def shortest_path(graph, sources, target):
+    """Tables from the nearest source through target, or None when no foreign keys connect them."""
+    queue = deque([t] for t in sources)
+    seen = set(sources)
+    while queue:
+        path = queue.popleft()
+        if path[-1] == target:
+            return path
+        for other in sorted(graph[path[-1]] - seen):
+            seen.add(other)
+            queue.append(path + [other])
+    return None
+
+
 def retrieve(catalog, question, mode="graph", k=3, *, required=()):
     """Rank schema names and columns, optionally expanding along the shortest foreign-key paths."""
     if mode not in ("ranked", "graph", "lexical", "full", "semantic", "hybrid", "hybrid-graph"):
@@ -105,24 +129,9 @@ def retrieve(catalog, question, mode="graph", k=3, *, required=()):
         return list(catalog)
     if mode not in ("graph", "hybrid-graph"):
         return seeds
-    graph = {t: set() for t in catalog}
-    for t, info in catalog.items():
-        for _, target, _ in info.links:
-            if target in graph:
-                graph[t].add(target)
-                graph[target].add(t)
+    graph = link_graph(catalog)
     selected = seeds[:1]
     for target in seeds[1:]:
-        queue = deque((t, []) for t in selected)
-        seen = set(selected)
-        while queue:
-            node, chain = queue.popleft()
-            if node == target:
-                selected.extend(chain)
-                break
-            for other in sorted(graph[node] - seen):
-                seen.add(other)
-                queue.append((other, chain + [other]))
-        else:
-            selected.append(target)
+        path = shortest_path(graph, selected, target)
+        selected.extend([target] if path is None else path[1:])
     return selected

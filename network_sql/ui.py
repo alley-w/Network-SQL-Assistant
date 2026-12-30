@@ -92,7 +92,7 @@ def ask_question(source):
                     with st.spinner("Generating SQL…"):
                         cache = st.session_state.setdefault("generation_cache", {})
                         sql, reused = get_or_generate(messages, cache, generate_sql, fresh=fresh)
-                    answer = {"resolved_question": messages[1]["content"], "sql": sql, "tables": tables, "messages": messages, "reused": reused}
+                    answer = {"resolved_question": messages[-1]["content"], "sql": sql, "tables": tables, "messages": messages, "reused": reused}
                 st.session_state.answer = answer
             except (ValueError, sqlite3.Error) as error:
                 st.session_state.generation_error = str(error)
@@ -122,6 +122,9 @@ def ask_question(source):
         if "messages" in answer:
             st.caption("Model instructions and definitions")
             st.text(answer["messages"][0]["content"].split("Schema:\n")[0])
+            shown = answer["messages"][1:-1]
+            if shown:
+                st.text("Example questions sent with this request:\n\n" + "\n".join(m["content"] for m in shown))
     st.caption("Model-generated SQL can answer the wrong question. Review the tables, filters, and date range.")
     if source.review_only:
         st.download_button("Download SQL", answer["sql"], "query.sql", "text/plain")

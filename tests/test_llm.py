@@ -85,3 +85,28 @@ class ModelClientTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     generate_sql([])
         self.assertEqual(self.requests,[])
+
+    def reply(self, text):
+        type(self).body = json.dumps({'choices':[{'message':{'content':text}}]}).encode()
+        return generate_sql([])
+
+    def test_single_markdown_block_is_unwrapped(self):
+        for text in ['```sql\nSELECT 1\n```', '```\nSELECT 1\n```', '```SQL\r\nSELECT 1\r\n```',
+                     'Here is the query:\n\n```sqlite\nSELECT 1\n```\nIt counts devices.']:
+            with self.subTest(text=text):
+                self.assertEqual(self.reply(text),'SELECT 1')
+
+    def test_several_or_unclosed_blocks_are_left_for_review(self):
+        for text in ['```sql\nSELECT 1\n```\nor\n```sql\nSELECT 2\n```', '```sql\nSELECT 1']:
+            with self.subTest(text=text):
+                self.assertEqual(self.reply(text),text)
+
+    def test_refusals_are_normalized(self):
+        for text in ['UNSUPPORTED', 'UNSUPPORTED.', 'unsupported;', '`UNSUPPORTED`', '```sql\nUNSUPPORTED\n```',
+                     'UNSUPPORTED: no interface data in this schema.', '**UNSUPPORTED**\n\nNo such data.']:
+            with self.subTest(text=text):
+                self.assertEqual(self.reply(text),'UNSUPPORTED')
+
+    def test_sql_mentioning_unsupported_is_not_a_refusal(self):
+        sql = "SELECT hostname FROM devices WHERE hostname = 'UNSUPPORTED'"
+        self.assertEqual(self.reply(sql),sql)

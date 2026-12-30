@@ -1,0 +1,283 @@
+[
+  {
+    "id": "site_alert_counts",
+    "question": "How many alert occurrences came from each site? Return site name and count, sorted by site name.",
+    "sql": "SELECT s.name,COUNT(*) FROM alert_occurrences a JOIN devices d ON d.id=a.device_id JOIN sites s ON s.id=d.site_id GROUP BY s.id,s.name ORDER BY s.name;",
+    "expected_rows": [
+      [
+        "Demo Central",
+        7
+      ],
+      [
+        "Demo East",
+        2
+      ],
+      [
+        "Demo West",
+        3
+      ]
+    ]
+  },
+  {
+    "id": "cleared_warnings",
+    "question": "How many warning alert occurrences have cleared? Return only the count.",
+    "sql": "SELECT COUNT(*) FROM alert_occurrences a JOIN alert_definitions r ON r.id=a.alert_id WHERE r.severity='warning' AND a.cleared_at IS NOT NULL;",
+    "expected_rows": [
+      [
+        4
+      ]
+    ]
+  },
+  {
+    "id": "acknowledged_hosts",
+    "question": "Which hostnames have at least one acknowledged alert? List each hostname once, alphabetically.",
+    "sql": "SELECT DISTINCT d.hostname FROM alert_occurrences a JOIN devices d ON d.id=a.device_id WHERE a.acknowledged_at IS NOT NULL ORDER BY d.hostname;",
+    "expected_rows": [
+      [
+        "demo-central-router"
+      ],
+      [
+        "demo-central-switch"
+      ],
+      [
+        "demo-east-switch"
+      ],
+      [
+        "demo-west-router"
+      ]
+    ]
+  },
+  {
+    "id": "slow_acknowledgments",
+    "question": "For alerts acknowledged more than 5 minutes after triggering, return occurrence ID and delay in minutes rounded to two decimals, slowest first, then by ID.",
+    "sql": "SELECT id,ROUND((julianday(acknowledged_at)-julianday(triggered_at))*1440,2) AS delay FROM alert_occurrences WHERE ROUND((julianday(acknowledged_at)-julianday(triggered_at))*1440,2)>5 ORDER BY delay DESC,id;",
+    "expected_rows": [
+      [
+        3,
+        20.0
+      ],
+      [
+        4,
+        10.0
+      ]
+    ]
+  },
+  {
+    "id": "loss_on_one_day",
+    "question": "Which hostnames recorded any packet loss on November 3, 2026 UTC? Sort alphabetically.",
+    "sql": "SELECT DISTINCT d.hostname FROM network_metrics m JOIN devices d ON d.id=m.device_id WHERE m.packet_loss_pct>0 AND m.collected_at>='2026-11-03 00:00:00' AND m.collected_at<'2026-11-04 00:00:00' ORDER BY d.hostname;",
+    "expected_rows": [
+      [
+        "demo-central-switch"
+      ]
+    ]
+  },
+  {
+    "id": "site_peak_response",
+    "question": "What is the highest recorded response time in milliseconds at each site? Return site name and value, sorted by site name.",
+    "sql": "SELECT s.name,MAX(m.response_ms) FROM network_metrics m JOIN devices d ON d.id=m.device_id JOIN sites s ON s.id=d.site_id GROUP BY s.id,s.name ORDER BY s.name;",
+    "expected_rows": [
+      [
+        "Demo Central",
+        250.0
+      ],
+      [
+        "Demo East",
+        22.0
+      ],
+      [
+        "Demo West",
+        22.0
+      ]
+    ]
+  },
+  {
+    "id": "unknown_response_hosts",
+    "question": "Which devices have records with an unknown response time? Return hostname and number of such records, sorted by hostname.",
+    "sql": "SELECT d.hostname,COUNT(*) FROM network_metrics m JOIN devices d ON d.id=m.device_id WHERE m.response_ms IS NULL GROUP BY d.id,d.hostname ORDER BY d.hostname;",
+    "expected_rows": [
+      [
+        "demo-central-firewall",
+        1
+      ],
+      [
+        "demo-central-switch",
+        1
+      ]
+    ]
+  },
+  {
+    "id": "never_alerted",
+    "question": "Which devices never triggered an alert? Return hostname only, alphabetically.",
+    "sql": "SELECT d.hostname FROM devices d WHERE NOT EXISTS (SELECT 1 FROM alert_occurrences a WHERE a.device_id=d.id) ORDER BY d.hostname;",
+    "expected_rows": [
+      [
+        "demo-central-firewall"
+      ],
+      [
+        "demo-east-controller"
+      ],
+      [
+        "demo-west-switch"
+      ]
+    ]
+  },
+  {
+    "id": "host_day_memory",
+    "question": "What was the average memory percentage of demo-central-router on November 5, 2026 UTC, rounded to two decimals?",
+    "sql": "SELECT ROUND(AVG(m.memory_pct),2) FROM device_metrics m JOIN devices d ON d.id=m.device_id WHERE d.hostname='demo-central-router' AND m.collected_at>='2026-11-05 00:00:00' AND m.collected_at<'2026-11-06 00:00:00';",
+    "expected_rows": [
+      [
+        87.29
+      ]
+    ]
+  },
+  {
+    "id": "device_type_counts",
+    "question": "How many devices are there of each type? Return type and count, most common first, ties by type.",
+    "sql": "SELECT device_type,COUNT(*) AS n FROM devices GROUP BY device_type ORDER BY n DESC,device_type;",
+    "expected_rows": [
+      [
+        "router",
+        3
+      ],
+      [
+        "switch",
+        3
+      ],
+      [
+        "firewall",
+        1
+      ],
+      [
+        "wireless controller",
+        1
+      ]
+    ]
+  },
+  {
+    "id": "daily_quality_records",
+    "question": "Count network-quality records for each UTC date. Return date and count, sorted by date.",
+    "sql": "SELECT date(collected_at),COUNT(*) FROM network_metrics GROUP BY date(collected_at) ORDER BY date(collected_at);",
+    "expected_rows": [
+      [
+        "2026-11-01",
+        168
+      ],
+      [
+        "2026-11-02",
+        168
+      ],
+      [
+        "2026-11-03",
+        163
+      ],
+      [
+        "2026-11-04",
+        168
+      ],
+      [
+        "2026-11-05",
+        168
+      ],
+      [
+        "2026-11-06",
+        168
+      ],
+      [
+        "2026-11-07",
+        168
+      ]
+    ]
+  },
+  {
+    "id": "site_hot_samples",
+    "question": "For sites with at least one CPU sample above 90%, return site name and number of such samples, sorted by site name.",
+    "sql": "SELECT s.name,COUNT(*) FROM device_metrics m JOIN devices d ON d.id=m.device_id JOIN sites s ON s.id=d.site_id WHERE m.cpu_pct>90 GROUP BY s.id,s.name ORDER BY s.name;",
+    "expected_rows": [
+      [
+        "Demo Central",
+        3
+      ],
+      [
+        "Demo West",
+        56
+      ]
+    ]
+  },
+  {
+    "id": "hot_and_slow",
+    "question": "How many times did the same device have CPU above 90% and response time above 100 ms at the same timestamp? Return only the count.",
+    "sql": "SELECT COUNT(*) FROM device_metrics c JOIN network_metrics m ON m.device_id=c.device_id AND m.collected_at=c.collected_at WHERE c.cpu_pct>90 AND m.response_ms>100;",
+    "expected_rows": [
+      [
+        3
+      ]
+    ]
+  },
+  {
+    "id": "alerts_on_one_day",
+    "question": "List alert name and trigger time for alerts triggered on November 5, 2026 UTC, earliest first.",
+    "sql": "SELECT r.name,a.triggered_at FROM alert_occurrences a JOIN alert_definitions r ON r.id=a.alert_id WHERE a.triggered_at>='2026-11-05 00:00:00' AND a.triggered_at<'2026-11-06 00:00:00' ORDER BY a.triggered_at,a.id;",
+    "expected_rows": [
+      [
+        "Packet loss",
+        "2026-11-05 10:00:00"
+      ],
+      [
+        "Packet loss",
+        "2026-11-05 10:05:00"
+      ],
+      [
+        "Packet loss",
+        "2026-11-05 10:10:00"
+      ]
+    ]
+  },
+  {
+    "id": "oldest_open_alert",
+    "question": "Which device has the oldest alert that is still open? Return hostname and trigger time.",
+    "sql": "SELECT d.hostname,a.triggered_at FROM alert_occurrences a JOIN devices d ON d.id=a.device_id WHERE a.cleared_at IS NULL ORDER BY a.triggered_at,a.id LIMIT 1;",
+    "expected_rows": [
+      [
+        "demo-central-router",
+        "2026-11-04 14:00:00"
+      ]
+    ]
+  },
+  {
+    "id": "switch_sample_count",
+    "question": "How many monitoring samples were taken from switches at Demo East? Return only the count.",
+    "sql": "SELECT COUNT(*) FROM device_metrics m JOIN devices d ON d.id=m.device_id JOIN sites s ON s.id=d.site_id WHERE d.device_type='switch' AND s.name='Demo East';",
+    "expected_rows": [
+      [
+        168
+      ]
+    ]
+  },
+  {
+    "id": "acknowledged_by",
+    "question": "Which operator acknowledged each alert?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "serial_numbers",
+    "question": "What is the serial number of every firewall?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "affected_users",
+    "question": "How many users were affected by the packet loss on November 5, 2026 UTC?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "traffic_volume",
+    "question": "How many gigabytes did demo-east-router forward on November 4, 2026 UTC?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "offline_duration",
+    "question": "How long was demo-central-switch offline?",
+    "expected_status": "unsupported"
+  }
+]

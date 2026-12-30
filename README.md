@@ -95,11 +95,13 @@ For company-specific metrics, set `ASSISTANT_GLOSSARY=/sources/glossary.json`. E
 
 A case-insensitive phrase match includes the definition and its required tables. If a required table is outside the permitted catalog, generation stops. Definitions cannot grant access.
 
-For eligible SQL errors, the browser offers **Suggest corrected SQL**. It sends the same prompt, previous SQL and a short diagnostic to the provider. Review the correction before clicking **Run query** again. The CLI equivalent is `--execute --repair`, which can make one additional model call and runs the correction under the same access limits. Failed permissions, timeouts and unsupported requests do not trigger retry. Successful execution still requires checking the business meaning.
+For eligible SQL errors, the browser offers **Suggest corrected SQL**. It sends the same prompt, previous SQL and a short diagnostic to the provider. For SQLite sources the diagnostic names the table that owns a misplaced column and its join keys, using only the schema already selected for that question. It never includes result rows or the raw database error. Review the correction before clicking **Run query** again. The CLI equivalent is `--execute --repair`, which can make one additional model call and runs the correction under the same access limits. Failed permissions, timeouts and unsupported requests do not trigger retry. Successful execution still requires checking the business meaning.
 
 ### Benchmark results
 
 On [1,034 Spider validation questions](benchmarks/README.md), hybrid retrieval with graph traversal selected every required table 1,014 times. In a separate paired sample of 40 eligible questions, Qwen2.5-Coder 0.5B matched 21 reference results and 1.5B matched 23. Median model time increased from 2.58 to 5.15 seconds. A correction attempt added no matches for either model. Open **Evaluation results** to compare generated queries or read the [reproduction instructions](benchmarks/README.md).
+
+A [revised network prompt](benchmarks/README.md#network-prompt-revision) was compared with the original on 63 held-out monitoring questions. First attempts improved from 30 to 39 with a local 3B model and from 45 to 48 with a 7B model. One correction request raised those to 47 and 51. The 7B model did slightly worse on alert and network-quality questions, so keep reviewing generated SQL.
 
 **Scope.** Custom sources support ordinary tables in a single database or schema. Views, arbitrary functions, cross-database joins and other engines need additional support. Server adapters validate SQL, qualify tables, limit query time and return up to 100 rows. PostgreSQL and MySQL use read-only transactions. Use database permissions and trusted reporting schemas as the access boundary. The web app is for local use and has no authentication.
 
@@ -189,7 +191,10 @@ explicitly bypasses that cache. Errors are not cached. Query execution, charting
 imports, and downloads make no model requests.
 
 The provider receives schema, metric meaning, and your question—not monitoring
-result rows. Keys stay in the server environment. Never commit `.env`.
+result rows. For network monitoring the prompt also lists join keys, what the
+selected snapshot does not record, and a few authored example queries. These come
+from table definitions, never from your records. Keys stay in the server
+environment. Never commit `.env`.
 
 ## Import data
 
@@ -240,6 +245,14 @@ clarifications before contacting the model.
 ```sh
 docker compose run --build --rm lab python evaluate_model.py --cases network_sql/fixtures/evaluation_round2.json --report data/round2-model.json
 ```
+
+Add `--repair` to allow one correction request after a column or table error. The
+report then keeps the first-attempt score, the corrected score and the number of
+model calls separate. This can add up to one billable request per question.
+
+The [development suite](network_sql/fixtures/development_cases.json) has 21 questions
+for trying prompt changes on the operations demo snapshot. Tune against it rather than
+the round two, Orion or operations suites, which are more useful as final checks.
 
 Open **Evaluation results** to view either report, compare results by category,
 and filter for failures. Only the live run measures model behavior.

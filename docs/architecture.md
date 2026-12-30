@@ -22,7 +22,9 @@ Orion exports ── adapter ── normalized snapshot ── read-only executo
 | `import_snapshot.py`, `uploads.py` | Validate records and publish immutable snapshots |
 | `metadata.py` | Vendor-neutral source and metric provenance |
 | `dates.py` | Resolve supported relative calendar days using a supplied UTC date |
-| `llm.py` | Prompt construction and OpenAI-compatible HTTP requests |
+| `llm.py` | Message construction, reply cleanup and OpenAI-compatible HTTP requests |
+| `network_prompt.py` | Snapshot-specific rules, unavailable measurements, join keys and example queries |
+| `repair.py` | Schema-only correction hints and the single optional retry |
 | `generation_cache.py` | Bounded session-owned SQL reuse |
 | `executor.py` | Engine-level query authorization, limits, and read-only connections |
 | `reporting.py` | Shared SQL validation for MySQL and SQL Server |
@@ -48,8 +50,12 @@ containing vendor-specific field mappings.
 
 The model sees only the available application table definitions (including optional
 alert/network tables), metric meaning,
-resolved question, and explicit UTC reference context. Generation and execution
-are separate user actions. Prompt instructions do not enforce database permissions.
+resolved question, and explicit UTC reference context. The network prompt adapts to
+the tables in the selected snapshot. Alert and response-time rules appear only when
+those tables exist; otherwise they are listed as not recorded, so the model is told to
+return `UNSUPPORTED`. Its example queries are authored, run in tests against the demo
+snapshots, and must not repeat an evaluation question or answer. Generation and
+execution are separate user actions. Prompt instructions do not enforce database permissions.
 
 SQLite opens generated queries with `mode=ro`, query-only mode, an authorizer,
 restricted reporting functions, expression/value/SQL-length limits, and a
@@ -63,11 +69,18 @@ bodies. Responses are capped at 1 MB, and failures are not automatically retried
 SQL reuse is limited to ten answers in the current browser session; provider and
 prompt context determine the cache key. Changing datasets clears the cache.
 
+A single Markdown block around the SQL is removed, and a reply that opens with
+`UNSUPPORTED` is treated as a refusal. Replies with several code blocks are left
+unchanged for review. A column or table error can produce one correction request.
+Its hint is rebuilt from the selected schema because SQLite's own message can repeat
+literals from the query.
+
 ## Evaluation claims
 
 **Model evaluation** generates SQL and compares returned rows with expected rows.
 It distinguishes incorrect results, execution errors, provider failures, and
-incorrect abstention. Application date clarification is reported separately from
+incorrect abstention. With `--repair`, first-attempt and corrected scores are
+reported separately. Application date clarification is reported separately from
 model decisions. Column aliases are not scored; row order is significant.
 
 **Reference SQL verification** executes supplied SQL directly. It never goes

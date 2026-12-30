@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import time
+from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +14,7 @@ from network_sql.database import seed
 from network_sql.llm import build_messages, generate_sql
 from network_sql.executor import execute_query
 from network_sql.dates import ClarificationRequired
+from network_sql.repair import CorrectableQueryError, correction_prompt
 from network_sql.source import read_only_connection, validate_schema
 from network_sql.evaluation_io import validate_cases, write_report
 
@@ -38,10 +40,33 @@ def _check_clarification(path, case):
     return result
 
 
-def evaluate_cases(path, cases, generate=None):
+def _attempt(path, case, messages, generate):
+    """Request and score one answer. Return its fields and any error that allows a correction."""
+    try:
+        sql = generate(messages)
+    except ValueError as error:
+        return {"status": "generation_error", "error": str(error)}, None
+    fields = {"generated_sql": sql}
+    unsupported = case.get("expected_status") == "unsupported"
+    if sql.strip() == "UNSUPPORTED":
+        return {**fields, "status": "pass" if unsupported else "wrong_abstention"}, None
+    try:
+        actual = execute_query(path, sql)
+    except ValueError as error:
+        return {**fields, "status": "wrong_abstention" if unsupported else "execution_error", "error": str(error)}, (
+            error if isinstance(error, CorrectableQueryError) else None)
+    if unsupported:
+        return {**fields, "status": "wrong_abstention"}, None
+    matched = not actual["truncated"] and actual["rows"] == case["expected_rows"]
+    return {**fields, "actual_rows": actual["rows"], "truncated": actual["truncated"],
+            "status": "pass" if matched else "wrong_result"}, None
+
+
+def evaluate_cases(path, cases, generate=None, *, repair=False):
     validate_cases(cases)
     generate = generate if generate is not None else generate_sql
     results = []
+    calls = 0
     for case in cases:
         started = time.monotonic()
         expected = case.get("expected_status", "rows")
@@ -62,29 +87,20 @@ def evaluate_cases(path, cases, generate=None):
             continue
         result["decision_source"] = "model"
         result["prompt_sha256"] = hashlib.sha256(json.dumps(messages, sort_keys=True).encode()).hexdigest()
-        try:
-            sql = generate(messages)
-            result["generated_sql"] = sql
-        except ValueError as error:
-            result.update(status="generation_error", error=str(error))
-        else:
-            if expected == "unsupported" or sql.strip() == "UNSUPPORTED":
-                result["status"] = "pass" if expected == "unsupported" and sql.strip() == "UNSUPPORTED" else "wrong_abstention"
-                result["latency_seconds"] = round(time.monotonic() - started, 3)
-                results.append(result)
-                print(f"{result['status'].upper()} {case['id']} ({result['latency_seconds']}s)", flush=True)
-                continue
-            try:
-                actual = execute_query(path, sql)
-                result["actual_rows"] = actual["rows"]
-                result["truncated"] = actual["truncated"]
-                result["status"] = "pass" if not actual["truncated"] and actual["rows"] == case["expected_rows"] else "wrong_result"
-            except ValueError as error:
-                result.update(status="execution_error", error=str(error))
+        outcome, correctable = _attempt(path, case, messages, generate)
+        calls += 1
+        if repair and correctable is not None:
+            result["first_attempt"] = outcome
+            outcome, _ = _attempt(path, case, correction_prompt(messages, outcome["generated_sql"], correctable), generate)
+            calls += 1
+        result.update(outcome)
         result["latency_seconds"] = round(time.monotonic() - started, 3)
         results.append(result)
         print(f"{result['status'].upper()} {case['id']} ({result['latency_seconds']}s)", flush=True)
-    return _summarize(results)
+    report = {**_summarize(results), "model_calls": calls}
+    if repair:
+        report["first_attempt_passed"] = sum(r.get("first_attempt", r)["status"] == "pass" for r in results)
+    return report
 
 
 def _summarize(results):
@@ -97,6 +113,7 @@ def _summarize(results):
         group = [r for r in results if r["expected_status"] == expected]
         categories[expected] = {"total": len(group), "passed": sum(r["status"] == "pass" for r in group)}
     return {"total": len(results), "passed": passed, "categories": categories,
+            "statuses": dict(Counter(r["status"] for r in results)),
             "accuracy": passed / len(results) if results else 0, "results": results}
 
 
@@ -132,7 +149,10 @@ def main():
     parser.add_argument("--cases", default=str(Path(__file__).parent / "fixtures" / "examples.json"))
     parser.add_argument("--database", help="Existing normalized snapshot; opened read-only")
     parser.add_argument("--reference-only", action="store_true", help="Check reference SQL and explicit application clarifications without model calls")
+    parser.add_argument("--repair", action="store_true", help="Allow one correction request after a column or table error")
     args = parser.parse_args()
+    if args.repair and args.reference_only:
+        parser.error("--repair needs model generation and conflicts with --reference-only")
     cases_file = Path(args.cases)
     try:
         cases = validate_cases(json.loads(cases_file.read_text()))
@@ -157,14 +177,14 @@ def main():
         print(f"Checking {len(selected) - clarifications} reference SQL queries{detail}; "
               f"{unsupported_skipped} unsupported cases and {missing_sql} cases without reference SQL are not tested. No model calls.")
     else:
-        print(f"Evaluating {len(cases)} questions; at most one model request per question.", flush=True)
+        print(f"Evaluating {len(cases)} questions; at most {2 if args.repair else 1} model request(s) per question.", flush=True)
     database_hash = None
     def run(path):
         nonlocal database_hash
         database_hash = hashlib.sha256(Path(path).read_bytes()).hexdigest()
         if args.reference_only:
             return evaluate_reference_cases(path, selected)
-        return evaluate_cases(path, selected)
+        return evaluate_cases(path, selected, repair=args.repair)
     if args.database:
         path = Path(args.database)
         if not path.is_file():
@@ -186,6 +206,8 @@ def main():
                   scope=("Offline verification of reference SQL and any explicit application clarification cases; no model behavior measured." if args.reference_only else "Development-question evaluation on a selected dataset; not production accuracy."))
     destination = Path(args.report)
     write_report(destination, report)
+    if args.repair:
+        print(f"\nFirst attempt: {report['first_attempt_passed']}/{report['total']} correct.")
     print(f"\n{report['passed']}/{report['total']} correct ({report['accuracy']:.0%}). Report: {destination}")
     return 0 if report["passed"] == report["total"] else 1
 
