@@ -8,8 +8,8 @@ from pathlib import Path
 from network_sql.import_snapshot import import_snapshot
 
 
-def results(response, label):
-    if not isinstance(response, dict) or not isinstance(response.get('results'), list) or not response['results']:
+def results(response, label, *, allow_empty=False):
+    if not isinstance(response, dict) or not isinstance(response.get('results'), list) or (not response['results'] and not allow_empty):
         raise ValueError(f'{label} must contain a nonempty results array.')
     if not all(isinstance(row, dict) for row in response['results']):
         raise ValueError(f'{label} results must be objects.')
@@ -34,7 +34,7 @@ def utc_timestamp(value):
         raise ValueError('Orion DateTime must be ISO 8601 with a timezone and whole-second precision; normalize the export explicitly.') from None
 
 
-def normalize(nodes_response, history_response):
+def normalize(nodes_response, history_response, *, allow_empty_history=False):
     """Map complete query responses; Site/DeviceType are deployment-defined aliases.
 
     History must be a single consistent aggregation tier. AvgLoad and
@@ -42,7 +42,7 @@ def normalize(nodes_response, history_response):
     The shared importer performs type, range, uniqueness, and reference checks.
     """
     nodes = results(nodes_response, 'Nodes')
-    history = results(history_response, 'CPU history')
+    history = results(history_response, 'CPU history', allow_empty=allow_empty_history)
     site_names = []
     devices = []
     for node in nodes:
@@ -72,7 +72,7 @@ def import_orion(nodes_file, history_file, destination, *, simulated=False):
     with tempfile.TemporaryDirectory() as directory:
         normalized = Path(directory) / 'normalized.json'
         normalized.write_text(json.dumps(payload))
-        return import_snapshot(normalized, destination, orion_simulated=simulated)
+        return import_snapshot(normalized, destination, provenance={'source': 'solarwinds_orion', 'simulated': simulated, 'metric_kind': 'interval_average'})
 
 
 def main():

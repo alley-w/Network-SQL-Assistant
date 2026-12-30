@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "duration_seconds": 1800,
+  "workers": 4,
+  "queries": 46084,
+  "report_reads": 46084,
+  "report_writes": 3561,
+  "demo_preparations": 3561,
+  "scope": "Concurrent service reads, demo setup, and atomic report publishing; no model calls or live Orion access.",
+  "coverage_note": "The sustained run began before the final UI and connection-helper commits. Final runtime source was independently verified with 71 tests and a clean-source Docker build.",
+  "read_only_snapshot_unchanged": true
+}

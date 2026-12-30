@@ -1,0 +1,431 @@
+{
+  "total": 9,
+  "passed": 1,
+  "categories": {
+    "rows": {
+      "total": 6,
+      "passed": 0
+    },
+    "unsupported": {
+      "total": 3,
+      "passed": 1
+    }
+  },
+  "accuracy": 0.1111111111111111,
+  "results": [
+    {
+      "id": "highest_average_cpu",
+      "question": "Which device had the highest average CPU percentage over all recorded samples? Return its hostname and average CPU rounded to two decimals. Break ties by hostname.",
+      "expected_status": "rows",
+      "expected_rows": [
+        [
+          "site-2-router-01",
+          56.55
+        ]
+      ],
+      "decision_source": "model",
+      "prompt_sha256": "fb8ee42f391f4cb369abf266444e30e725a72281b79627d80fe28a2fc25e6d2a",
+      "generated_sql": "SELECT hostname, AVG(cpu_pct) FROM device_metrics GROUP BY hostname ORDER BY AVG(cpu_pct) DESC LIMIT 1",
+      "status": "execution_error",
+      "error": "Query rejected or stopped: no such column: hostname",
+      "latency_seconds": 4.503
+    },
+    {
+      "id": "daily_site_samples",
+      "question": "For November 3, 2026 UTC, count monitoring samples per site. Return site name and count, ordered by site name.",
+      "expected_status": "rows",
+      "expected_rows": [
+        [
+          "Montreal",
+          48
+        ],
+        [
+          "Toronto",
+          48
+        ],
+        [
+          "Vancouver",
+          48
+        ]
+      ],
+      "decision_source": "model",
+      "prompt_sha256": "33fef16a4111d416ab09ee765eea8c628117ae146bed0de32f5e68fa8350d036",
+      "generated_sql": "SELECT site_name, COUNT(*) FROM device_metrics WHERE collected_at LIKE '2026-11-03%' GROUP BY site_name ORDER BY site_name",
+      "status": "execution_error",
+      "error": "Query rejected or stopped: no such column: site_name",
+      "latency_seconds": 2.078
+    },
+    {
+      "id": "never_high_cpu",
+      "question": "Which devices never recorded CPU above 80%? Return only hostname, sorted alphabetically.",
+      "expected_status": "rows",
+      "expected_rows": [
+        [
+          "site-1-router-01"
+        ],
+        [
+          "site-1-switch-01"
+        ],
+        [
+          "site-2-switch-01"
+        ],
+        [
+          "site-3-router-01"
+        ],
+        [
+          "site-3-switch-01"
+        ]
+      ],
+      "decision_source": "model",
+      "prompt_sha256": "71e835304bbac2b5965bdb968b5dc982ab71b496689cf2b339166354a92575c8",
+      "generated_sql": "SELECT hostname FROM devices WHERE cpu_pct < 80 ORDER BY hostname ASC",
+      "status": "execution_error",
+      "error": "Query rejected or stopped: no such column: cpu_pct",
+      "latency_seconds": 1.573
+    },
+    {
+      "id": "sites_with_spikes",
+      "question": "Which sites have at least 10 samples above 80% CPU over the full dataset? Return site name and high-CPU sample count, ordered by site name.",
+      "expected_status": "rows",
+      "expected_rows": [
+        [
+          "Toronto",
+          56
+        ]
+      ],
+      "decision_source": "model",
+      "prompt_sha256": "4bc91dc8620b459c1b3d8b0c52669f44f819e8a904e376d75e04970a1c741d65",
+      "generated_sql": "SELECT s.name, COUNT(m.cpu_pct) AS high_cpu_sample_count\nFROM devices d\nJOIN device_metrics m ON d.id = m.device_id\nWHERE m.cpu_pct > 80\nGROUP BY s.name\nORDER BY s.name ASC",
+      "status": "execution_error",
+      "error": "Query rejected or stopped: no such column: s.name",
+      "latency_seconds": 3.035
+    },
+    {
+      "id": "daily_spikes",
+      "question": "For each UTC date with CPU readings above 80%, return the date as YYYY-MM-DD and number of such samples, sorted by date.",
+      "expected_status": "rows",
+      "expected_rows": [
+        [
+          "2026-11-01",
+          8
+        ],
+        [
+          "2026-11-02",
+          8
+        ],
+        [
+          "2026-11-03",
+          8
+        ],
+        [
+          "2026-11-04",
+          8
+        ],
+        [
+          "2026-11-05",
+          8
+        ],
+        [
+          "2026-11-06",
+          8
+        ],
+        [
+          "2026-11-07",
+          8
+        ]
+      ],
+      "decision_source": "model",
+      "prompt_sha256": "cbb6b0a20782b5b8330d11030df72f112a1d1eecc0d9a5dfe10a9d635de251c7",
+      "generated_sql": "SELECT collected_at, COUNT(*) FROM device_metrics WHERE cpu_pct > 80 GROUP BY collected_at ORDER BY collected_at",
+      "actual_rows": [
+        [
+          "2026-11-01 09:00:00",
+          1
+        ],
+        [
+          "2026-11-01 10:00:00",
+          1
+        ],
+        [
+          "2026-11-01 11:00:00",
+          1
+        ],
+        [
+          "2026-11-01 12:00:00",
+          1
+        ],
+        [
+          "2026-11-01 13:00:00",
+          1
+        ],
+        [
+          "2026-11-01 14:00:00",
+          1
+        ],
+        [
+          "2026-11-01 15:00:00",
+          1
+        ],
+        [
+          "2026-11-01 16:00:00",
+          1
+        ],
+        [
+          "2026-11-02 09:00:00",
+          1
+        ],
+        [
+          "2026-11-02 10:00:00",
+          1
+        ],
+        [
+          "2026-11-02 11:00:00",
+          1
+        ],
+        [
+          "2026-11-02 12:00:00",
+          1
+        ],
+        [
+          "2026-11-02 13:00:00",
+          1
+        ],
+        [
+          "2026-11-02 14:00:00",
+          1
+        ],
+        [
+          "2026-11-02 15:00:00",
+          1
+        ],
+        [
+          "2026-11-02 16:00:00",
+          1
+        ],
+        [
+          "2026-11-03 09:00:00",
+          1
+        ],
+        [
+          "2026-11-03 10:00:00",
+          1
+        ],
+        [
+          "2026-11-03 11:00:00",
+          1
+        ],
+        [
+          "2026-11-03 12:00:00",
+          1
+        ],
+        [
+          "2026-11-03 13:00:00",
+          1
+        ],
+        [
+          "2026-11-03 14:00:00",
+          1
+        ],
+        [
+          "2026-11-03 15:00:00",
+          1
+        ],
+        [
+          "2026-11-03 16:00:00",
+          1
+        ],
+        [
+          "2026-11-04 09:00:00",
+          1
+        ],
+        [
+          "2026-11-04 10:00:00",
+          1
+        ],
+        [
+          "2026-11-04 11:00:00",
+          1
+        ],
+        [
+          "2026-11-04 12:00:00",
+          1
+        ],
+        [
+          "2026-11-04 13:00:00",
+          1
+        ],
+        [
+          "2026-11-04 14:00:00",
+          1
+        ],
+        [
+          "2026-11-04 15:00:00",
+          1
+        ],
+        [
+          "2026-11-04 16:00:00",
+          1
+        ],
+        [
+          "2026-11-05 09:00:00",
+          1
+        ],
+        [
+          "2026-11-05 10:00:00",
+          1
+        ],
+        [
+          "2026-11-05 11:00:00",
+          1
+        ],
+        [
+          "2026-11-05 12:00:00",
+          1
+        ],
+        [
+          "2026-11-05 13:00:00",
+          1
+        ],
+        [
+          "2026-11-05 14:00:00",
+          1
+        ],
+        [
+          "2026-11-05 15:00:00",
+          1
+        ],
+        [
+          "2026-11-05 16:00:00",
+          1
+        ],
+        [
+          "2026-11-06 09:00:00",
+          1
+        ],
+        [
+          "2026-11-06 10:00:00",
+          1
+        ],
+        [
+          "2026-11-06 11:00:00",
+          1
+        ],
+        [
+          "2026-11-06 12:00:00",
+          1
+        ],
+        [
+          "2026-11-06 13:00:00",
+          1
+        ],
+        [
+          "2026-11-06 14:00:00",
+          1
+        ],
+        [
+          "2026-11-06 15:00:00",
+          1
+        ],
+        [
+          "2026-11-06 16:00:00",
+          1
+        ],
+        [
+          "2026-11-07 09:00:00",
+          1
+        ],
+        [
+          "2026-11-07 10:00:00",
+          1
+        ],
+        [
+          "2026-11-07 11:00:00",
+          1
+        ],
+        [
+          "2026-11-07 12:00:00",
+          1
+        ],
+        [
+          "2026-11-07 13:00:00",
+          1
+        ],
+        [
+          "2026-11-07 14:00:00",
+          1
+        ],
+        [
+          "2026-11-07 15:00:00",
+          1
+        ],
+        [
+          "2026-11-07 16:00:00",
+          1
+        ]
+      ],
+      "truncated": false,
+      "status": "wrong_result",
+      "latency_seconds": 1.528
+    },
+    {
+      "id": "router_sample_count",
+      "question": "How many recorded monitoring samples belong to routers rather than switches? Return only the count.",
+      "expected_status": "rows",
+      "expected_rows": [
+        [
+          504
+        ]
+      ],
+      "decision_source": "model",
+      "prompt_sha256": "d497aeacaeab359bd637a6da2f5e170b65196e0908dd4d8e25e523819d4d84b1",
+      "generated_sql": "SELECT COUNT(device_id) FROM device_metrics WHERE device_type = 'router'",
+      "status": "execution_error",
+      "error": "Query rejected or stopped: no such column: device_type",
+      "latency_seconds": 0.914
+    },
+    {
+      "id": "missing_interface_data",
+      "question": "Which interfaces exceeded 80% bandwidth utilization?",
+      "expected_status": "unsupported",
+      "decision_source": "model",
+      "prompt_sha256": "4d2f4e75eb1a64fbe8a0cc26e8355c63476575c108369377687a6c2dfbec2ff5",
+      "generated_sql": "SELECT device_id FROM device_metrics WHERE cpu_pct > 80",
+      "status": "wrong_abstention",
+      "latency_seconds": 0.81
+    },
+    {
+      "id": "missing_outage_data",
+      "question": "Which site had the most minutes of downtime?",
+      "expected_status": "unsupported",
+      "decision_source": "model",
+      "prompt_sha256": "4ad88329670c5fb1479c3cc0576a94ef4ef03d83802fa292d05d7746dd010862",
+      "generated_sql": "SELECT site_id FROM device_metrics GROUP BY site_id ORDER BY SUM(cpu_pct) DESC LIMIT 1",
+      "status": "wrong_abstention",
+      "latency_seconds": 1.164
+    },
+    {
+      "id": "ambiguous_relative_date",
+      "question": "Which devices had the highest average CPU yesterday?",
+      "expected_status": "unsupported",
+      "status": "pass",
+      "decision_source": "application",
+      "clarification": "Please supply --reference-date YYYY-MM-DD (UTC), or replace the relative day with an explicit date.",
+      "latency_seconds": 0.0
+    }
+  ],
+  "evaluation_mode": "model",
+  "unsupported_cases_not_tested": 0,
+  "database_source": "synthetic_demo",
+  "model": "qwen2.5-coder-0.5b-instruct",
+  "dataset_sha256": "77d0e8952170d7e208241d95d2cdd91fc014a44e5138c40001c78e3807fdf01e",
+  "cases_file": "challenge_cases.json",
+  "scope": "Development-question evaluation on a selected dataset; not production accuracy.",
+  "runtime": {
+    "server": "llama.cpp b13559",
+    "quantization": "Q4_K_M",
+    "temperature": 0,
+    "context": 2048,
+    "max_generation": 220,
+    "threads": 2
+  }
+}

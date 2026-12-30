@@ -1,0 +1,330 @@
+[
+  {
+    "id": "unack_open",
+    "question": "List open, unacknowledged alerts by oldest trigger first, with device and alert name.",
+    "sql": "SELECT d.hostname,r.name,a.triggered_at FROM alert_occurrences a JOIN devices d ON d.id=a.device_id JOIN alert_definitions r ON r.id=a.alert_id WHERE a.cleared_at IS NULL AND a.acknowledged_at IS NULL ORDER BY a.triggered_at,d.hostname,a.id",
+    "expected_rows": [
+      [
+        "demo-central-switch",
+        "Packet loss",
+        "2026-11-05 10:10:00"
+      ],
+      [
+        "demo-east-router",
+        "High response time",
+        "2026-11-07 23:30:00"
+      ]
+    ]
+  },
+  {
+    "id": "open_age",
+    "question": "List open alert ages in minutes as of the snapshot, oldest first, with hostname.",
+    "sql": "SELECT d.hostname,ROUND((julianday(c.snapshot_at)-julianday(a.triggered_at))*1440,2) AS age_minutes FROM alert_occurrences a JOIN devices d ON d.id=a.device_id CROSS JOIN snapshot_context c WHERE a.cleared_at IS NULL ORDER BY age_minutes DESC,d.hostname",
+    "expected_rows": [
+      [
+        "demo-central-router",
+        4920.0
+      ],
+      [
+        "demo-central-switch",
+        3710.0
+      ],
+      [
+        "demo-east-router",
+        30.0
+      ]
+    ]
+  },
+  {
+    "id": "noisy_devices",
+    "question": "List device trigger counts, highest first and then hostname.",
+    "sql": "SELECT d.hostname,COUNT(*) AS triggers FROM alert_occurrences a JOIN devices d ON d.id=a.device_id GROUP BY d.id ORDER BY triggers DESC,d.hostname",
+    "expected_rows": [
+      [
+        "demo-central-switch",
+        4
+      ],
+      [
+        "demo-central-router",
+        3
+      ],
+      [
+        "demo-west-router",
+        3
+      ],
+      [
+        "demo-east-router",
+        1
+      ],
+      [
+        "demo-east-switch",
+        1
+      ]
+    ]
+  },
+  {
+    "id": "repeat_rules",
+    "question": "Which device/alert pairs triggered at least three times? Sort by count descending and hostname.",
+    "sql": "SELECT d.hostname,r.name,COUNT(*) AS triggers FROM alert_occurrences a JOIN devices d ON d.id=a.device_id JOIN alert_definitions r ON r.id=a.alert_id GROUP BY d.id,r.id HAVING COUNT(*)>=3 ORDER BY triggers DESC,d.hostname",
+    "expected_rows": [
+      [
+        "demo-central-switch",
+        "Packet loss",
+        4
+      ],
+      [
+        "demo-central-router",
+        "High response time",
+        3
+      ],
+      [
+        "demo-west-router",
+        "High CPU average",
+        3
+      ]
+    ]
+  },
+  {
+    "id": "slow_records",
+    "question": "Count recorded response-time averages above 100 ms per device, sorted by hostname.",
+    "sql": "SELECT d.hostname,COUNT(*) FROM network_metrics m JOIN devices d ON d.id=m.device_id WHERE m.response_ms>100 GROUP BY d.id ORDER BY d.hostname",
+    "expected_rows": [
+      [
+        "demo-central-router",
+        3
+      ]
+    ]
+  },
+  {
+    "id": "loss_records",
+    "question": "Count packet-loss records above 5% per device, sorted by hostname.",
+    "sql": "SELECT d.hostname,COUNT(*) FROM network_metrics m JOIN devices d ON d.id=m.device_id WHERE m.packet_loss_pct>5 GROUP BY d.id ORDER BY d.hostname",
+    "expected_rows": [
+      [
+        "demo-central-router",
+        3
+      ],
+      [
+        "demo-central-switch",
+        1
+      ]
+    ]
+  },
+  {
+    "id": "response_p95",
+    "question": "What is the nearest-rank 95th percentile of the exported response-time averages in milliseconds, excluding unknown values?",
+    "sql": "WITH ranked AS (SELECT response_ms,ROW_NUMBER() OVER (ORDER BY response_ms) AS position,COUNT(*) OVER () AS total FROM network_metrics WHERE response_ms IS NOT NULL) SELECT MIN(response_ms) FROM ranked WHERE position>=0.95*total",
+    "expected_rows": [
+      [
+        24.0
+      ]
+    ]
+  },
+  {
+    "id": "correlation_window",
+    "question": "For demo-central-router's High response time alert triggered on November 4, 2026 at 14:00 UTC, list response-time records in the preceding two hours inclusive of the trigger, sorted by timestamp.",
+    "sql": "SELECT m.collected_at,m.response_ms,m.packet_loss_pct FROM alert_occurrences a JOIN devices d ON d.id=a.device_id JOIN alert_definitions r ON r.id=a.alert_id JOIN network_metrics m ON m.device_id=a.device_id WHERE d.hostname='demo-central-router' AND r.name='High response time' AND a.triggered_at='2026-11-04 14:00:00' AND m.collected_at>=datetime(a.triggered_at,'-2 hours') AND m.collected_at<=a.triggered_at ORDER BY m.collected_at",
+    "expected_rows": [
+      [
+        "2026-11-04 12:00:00",
+        250.0,
+        20.0
+      ],
+      [
+        "2026-11-04 13:00:00",
+        250.0,
+        20.0
+      ],
+      [
+        "2026-11-04 14:00:00",
+        250.0,
+        20.0
+      ]
+    ]
+  },
+  {
+    "id": "alerts_total",
+    "question": "How many alert trigger occurrences are in the snapshot?",
+    "sql": "SELECT COUNT(*) FROM alert_occurrences",
+    "expected_rows": [
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "id": "open_critical",
+    "question": "How many critical alert occurrences are still open as of the snapshot?",
+    "sql": "SELECT COUNT(*) FROM alert_occurrences a JOIN alert_definitions r ON r.id=a.alert_id WHERE r.severity='critical' AND a.cleared_at IS NULL",
+    "expected_rows": [
+      [
+        3
+      ]
+    ]
+  },
+  {
+    "id": "acked_open",
+    "question": "Which acknowledged alerts remain open? Return occurrence ID and hostname sorted by occurrence ID.",
+    "sql": "SELECT a.id,d.hostname FROM alert_occurrences a JOIN devices d ON d.id=a.device_id WHERE a.acknowledged_at IS NOT NULL AND a.cleared_at IS NULL ORDER BY a.id",
+    "expected_rows": [
+      [
+        3,
+        "demo-central-router"
+      ]
+    ]
+  },
+  {
+    "id": "rule_counts",
+    "question": "Count triggers by alert definition, sorted by name.",
+    "sql": "SELECT r.name,COUNT(*) FROM alert_occurrences a JOIN alert_definitions r ON r.id=a.alert_id GROUP BY r.id ORDER BY r.name",
+    "expected_rows": [
+      [
+        "High CPU average",
+        4
+      ],
+      [
+        "High response time",
+        4
+      ],
+      [
+        "Packet loss",
+        4
+      ]
+    ]
+  },
+  {
+    "id": "ack_delay",
+    "question": "What is the mean observed acknowledgment delay in minutes, rounded to two decimals, among acknowledged occurrences?",
+    "sql": "SELECT ROUND(AVG((julianday(acknowledged_at)-julianday(triggered_at))*1440),2) FROM alert_occurrences WHERE acknowledged_at IS NOT NULL",
+    "expected_rows": [
+      [
+        7.83
+      ]
+    ]
+  },
+  {
+    "id": "cleared_without_ack",
+    "question": "How many occurrences cleared without an acknowledgment?",
+    "sql": "SELECT COUNT(*) FROM alert_occurrences WHERE cleared_at IS NOT NULL AND acknowledged_at IS NULL",
+    "expected_rows": [
+      [
+        4
+      ]
+    ]
+  },
+  {
+    "id": "short_clear",
+    "question": "List occurrence IDs that cleared within two minutes of triggering, ordered by ID.",
+    "sql": "SELECT id FROM alert_occurrences WHERE cleared_at IS NOT NULL AND ROUND((julianday(cleared_at)-julianday(triggered_at))*1440,2)<=2 ORDER BY id",
+    "expected_rows": [
+      [
+        8
+      ],
+      [
+        9
+      ]
+    ]
+  },
+  {
+    "id": "trigger_dates",
+    "question": "Count triggers per UTC date, sorted by date.",
+    "sql": "SELECT date(triggered_at),COUNT(*) FROM alert_occurrences GROUP BY date(triggered_at) ORDER BY date(triggered_at)",
+    "expected_rows": [
+      [
+        "2026-11-01",
+        1
+      ],
+      [
+        "2026-11-02",
+        1
+      ],
+      [
+        "2026-11-03",
+        2
+      ],
+      [
+        "2026-11-04",
+        3
+      ],
+      [
+        "2026-11-05",
+        3
+      ],
+      [
+        "2026-11-07",
+        2
+      ]
+    ]
+  },
+  {
+    "id": "complete_loss",
+    "question": "List hostname and timestamp for records with 100% packet loss, sorted by timestamp.",
+    "sql": "SELECT d.hostname,m.collected_at FROM network_metrics m JOIN devices d ON d.id=m.device_id WHERE packet_loss_pct=100 ORDER BY collected_at,d.hostname",
+    "expected_rows": [
+      [
+        "demo-central-switch",
+        "2026-11-03 22:00:00"
+      ]
+    ]
+  },
+  {
+    "id": "unknown_response",
+    "question": "How many network records have unknown response time?",
+    "sql": "SELECT COUNT(*) FROM network_metrics WHERE response_ms IS NULL",
+    "expected_rows": [
+      [
+        2
+      ]
+    ]
+  },
+  {
+    "id": "unknown_not_zero",
+    "question": "How many network records have a response time of exactly zero milliseconds?",
+    "sql": "SELECT COUNT(*) FROM network_metrics WHERE response_ms=0",
+    "expected_rows": [
+      [
+        0
+      ]
+    ]
+  },
+  {
+    "id": "no_network_device",
+    "question": "List devices without any network-quality records, sorted by hostname.",
+    "sql": "SELECT d.hostname FROM devices d LEFT JOIN network_metrics m ON m.device_id=d.id GROUP BY d.id HAVING COUNT(m.device_id)=0 ORDER BY d.hostname",
+    "expected_rows": [
+      [
+        "demo-east-controller"
+      ]
+    ]
+  },
+  {
+    "id": "snapshot",
+    "question": "What UTC timestamp anchors this operational snapshot?",
+    "sql": "SELECT snapshot_at FROM snapshot_context",
+    "expected_rows": [
+      [
+        "2026-11-08 00:00:00"
+      ]
+    ]
+  },
+  {
+    "id": "root_cause",
+    "question": "What caused the high response time alerts?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "downtime",
+    "question": "How many exact outage minutes did each device have?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "sla",
+    "question": "Did every site meet a 99.9% monthly availability SLA?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "notifications",
+    "question": "How many email notifications were delivered for each alert?",
+    "expected_status": "unsupported"
+  }
+]

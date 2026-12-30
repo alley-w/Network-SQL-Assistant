@@ -57,5 +57,17 @@ class QueryTests(unittest.TestCase):
                 execute_query(self.path, sql)
 
 
+    def test_binary_and_infinite_results_are_rejected_before_render_or_report(self):
+        for sql in ["SELECT X'00FF'", 'SELECT 1e999', 'SELECT -1e999']:
+            with self.subTest(sql=sql), self.assertRaisesRegex(ValueError, 'finite numbers'):
+                execute_query(self.path, sql)
+        self.assertEqual(execute_query(self.path, 'SELECT NULL, 1.5, -2, \'text\'')['rows'], [[None, 1.5, -2, 'text']])
+
+    def test_invalid_limit_types_raise_readable_errors(self):
+        for limits in [dict(max_rows=True), dict(max_rows=1.5), dict(timeout_seconds='2'), dict(timeout_seconds=float('nan'))]:
+            with self.subTest(limits=limits), self.assertRaises(ValueError):
+                execute_query(self.path, 'SELECT 1', **limits)
+
+
 if __name__ == "__main__":
     unittest.main()
