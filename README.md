@@ -219,6 +219,31 @@ docker compose run --rm lab python -m tools.soak --duration 60 --report data/soa
 It checks concurrent snapshot reads, demo setup, and atomic report publication.
 It does not measure live Orion compatibility or language-model accuracy.
 
+## Round two evaluation
+
+The [round two suite](network_sql/fixtures/evaluation_round2.json) adds 18 cases on the
+default synthetic dataset. It preserves the original challenge baseline.
+
+Run the offline check to verify 12 reference queries and two date clarifications.
+The queries cover UTC boundaries, distinct devices, strict thresholds, and the
+difference between a count of zero and an empty result. The four requests for
+unavailable data require a model and are skipped offline.
+
+```sh
+docker compose run --build --rm lab python evaluate_model.py --cases network_sql/fixtures/evaluation_round2.json --reference-only --report data/round2-reference.json
+```
+
+To evaluate all 18 cases with a configured model, use the following command.
+It may make up to 16 billable requests. The application handles the two date
+clarifications before contacting the model.
+
+```sh
+docker compose run --build --rm lab python evaluate_model.py --cases network_sql/fixtures/evaluation_round2.json --report data/round2-model.json
+```
+
+Open **Evaluation results** to view either report, compare results by category,
+and filter for failures. Only the live run measures model behavior.
+
 ## Structure and boundaries
 
 `network_sql/` holds application code; `adapters/` maps vendor exports into the

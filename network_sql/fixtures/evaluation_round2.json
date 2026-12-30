@@ -1,0 +1,175 @@
+[
+  {
+    "id": "lowercase_vancouver_inventory",
+    "question": "List the hostnames and device types for the site named vancouver, ignoring capitalization. Sort by hostname.",
+    "sql": "SELECT d.hostname,d.device_type FROM devices d JOIN sites s ON d.site_id=s.id WHERE LOWER(s.name)='vancouver' ORDER BY d.hostname;",
+    "expected_rows": [
+      [
+        "site-1-router-01",
+        "router"
+      ],
+      [
+        "site-1-switch-01",
+        "switch"
+      ]
+    ]
+  },
+  {
+    "id": "spiking_device_count",
+    "question": "How many distinct devices recorded CPU above 80% at least once? Return only the count, not the number of samples.",
+    "sql": "SELECT COUNT(DISTINCT device_id) FROM device_metrics WHERE cpu_pct>80;",
+    "expected_rows": [
+      [
+        1
+      ]
+    ]
+  },
+  {
+    "id": "midnight_single_sample",
+    "question": "Return the number of all samples taken exactly at 00:00 UTC on November 4, 2026.",
+    "sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at='2026-11-04 00:00:00';",
+    "expected_rows": [
+      [
+        6
+      ]
+    ]
+  },
+  {
+    "id": "cross_midnight_range",
+    "question": "How many samples were recorded from November 3, 2026 at 23:00 UTC inclusive to November 4 at 01:00 UTC exclusive? Return only the count.",
+    "sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at >= '2026-11-03 23:00:00' AND collected_at < '2026-11-04 01:00:00';",
+    "expected_rows": [
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "id": "before_monitoring_count",
+    "question": "How many samples were recorded October 31, 2026 UTC? Return the count even if it is zero.",
+    "sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at >= '2026-10-31 00:00:00' AND collected_at < '2026-11-01 00:00:00';",
+    "expected_rows": [
+      [
+        0
+      ]
+    ]
+  },
+  {
+    "id": "empty_host_list",
+    "question": "List hostnames of all devices in Calgary in alphabetical order. If none, return no rows.",
+    "sql": "SELECT d.hostname FROM devices d JOIN sites s ON d.site_id=s.id WHERE s.name='Calgary' ORDER BY d.hostname;",
+    "expected_rows": []
+  },
+  {
+    "id": "max_memory_by_device",
+    "question": "Return the three highest device peak memory percentages. Return hostname and peak memory, highest first, breaking ties by hostname.",
+    "sql": "SELECT d.hostname,MAX(m.memory_pct) AS peak FROM devices d JOIN device_metrics m ON d.id=m.device_id GROUP BY d.id,d.hostname ORDER BY peak DESC,d.hostname LIMIT 3;",
+    "expected_rows": [
+      [
+        "site-2-router-01",
+        84.97
+      ],
+      [
+        "site-3-switch-01",
+        84.93
+      ],
+      [
+        "site-1-switch-01",
+        84.85
+      ]
+    ]
+  },
+  {
+    "id": "memory_threshold_per_device",
+    "question": "For devices with at least 15 memory readings at or above 80%, return hostname and number of qualifying readings, highest count first and alphabetically on ties.",
+    "sql": "SELECT d.hostname,COUNT(*) AS n FROM devices d JOIN device_metrics m ON d.id=m.device_id WHERE m.memory_pct>=80 GROUP BY d.id,d.hostname HAVING COUNT(*)>=15 ORDER BY n DESC,d.hostname;",
+    "expected_rows": [
+      [
+        "site-1-router-01",
+        17
+      ],
+      [
+        "site-1-switch-01",
+        17
+      ],
+      [
+        "site-2-router-01",
+        15
+      ]
+    ]
+  },
+  {
+    "id": "mean_vs_peak",
+    "question": "For site-2-router-01, return the average CPU and peak CPU over all samples in that order, rounded to two decimal places.",
+    "sql": "SELECT ROUND(AVG(m.cpu_pct),2),ROUND(MAX(m.cpu_pct),2) FROM devices d JOIN device_metrics m ON d.id=m.device_id WHERE d.hostname='site-2-router-01';",
+    "expected_rows": [
+      [
+        56.55,
+        97.99
+      ]
+    ]
+  },
+  {
+    "id": "cpu_and_memory_same_sample",
+    "question": "Count samples for which both CPU and memory exceeded 80% in the same reading. Return only the count.",
+    "sql": "SELECT COUNT(*) FROM device_metrics WHERE cpu_pct>80 AND memory_pct>80;",
+    "expected_rows": [
+      [
+        5
+      ]
+    ]
+  },
+  {
+    "id": "anchored_yesterday_spikes",
+    "question": "How many samples exceeded 80% CPU yesterday? Return only the count.",
+    "sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at >= '2026-11-02 00:00:00' AND collected_at < '2026-11-03 00:00:00' AND cpu_pct>80;",
+    "expected_rows": [
+      [
+        8
+      ]
+    ],
+    "reference_date": "2026-11-03"
+  },
+  {
+    "id": "anchored_tomorrow_outside_sample",
+    "question": "How many samples were recorded tomorrow? Return the count including zero.",
+    "sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at >= '2026-11-08 00:00:00' AND collected_at < '2026-11-09 00:00:00';",
+    "expected_rows": [
+      [
+        0
+      ]
+    ],
+    "reference_date": "2026-11-07"
+  },
+  {
+    "id": "missing_packet_loss",
+    "question": "Which site had the highest packet loss on November 3, 2026 UTC?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "missing_interface_errors",
+    "question": "Return the top five interfaces by input error count on November 5, 2026 UTC.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "missing_firmware_inventory",
+    "question": "List the firmware version installed on every router.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "missing_outage_events",
+    "question": "How many outage incidents were recorded in Toronto on November 5, 2026 UTC?",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "needs_anchor",
+    "question": "How many switches exceeded 70% memory today?",
+    "expected_status": "clarification"
+  },
+  {
+    "id": "needs_explicit_range",
+    "question": "Count the samples recorded in the past 3 days.",
+    "reference_date": "2026-11-05",
+    "expected_status": "clarification"
+  }
+]

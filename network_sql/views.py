@@ -124,6 +124,8 @@ def evaluation_results():
         "Qwen 1.5B challenge": ROOT / "benchmarks" / "qwen-challenge-1.5b.json",
         "Latest development run": Path("data/model-evaluation.json"),
         "Latest challenge run": Path("data/challenge-evaluation.json"),
+        "Round two offline checks": Path("data/round2-reference.json"),
+        "Round two model evaluation": Path("data/round2-model.json"),
         "Operational reference checks": Path("data/operations-reference.json"),
         "Orion reference checks": Path("data/orion-reference.json"),
         "Orion model evaluation": Path("data/orion-model-evaluation.json"),
@@ -144,6 +146,13 @@ def evaluation_results():
         return
     st.caption("Evaluation mode: " + report.get("evaluation_mode", "historical model run"))
     st.metric("Questions passed", f"{passed}/{total}")
+    categories = report.get("categories") or {}
+    labels = {"rows": "Correct query results", "unsupported": "Correct refusals",
+              "clarification": "Application clarifications"}
+    for key, label in labels.items():
+        category = categories.get(key) if isinstance(categories, dict) else None
+        if isinstance(category, dict) and category.get("total") and "passed" in category:
+            st.caption(f"{label}: {category['passed']}/{category['total']}")
     model = report.get("model") or "No model used"
     st.caption(f"Model: {model} · Recorded: {report.get('created_at', 'unspecified')}")
     if report.get('evaluation_mode') == 'reference_sql':

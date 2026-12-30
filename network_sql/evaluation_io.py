@@ -6,7 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 
-STATUSES = {'pass', 'wrong_result', 'wrong_abstention', 'generation_error', 'execution_error'}
+STATUSES = {'pass', 'wrong_result', 'wrong_abstention', 'generation_error', 'execution_error', 'missed_clarification'}
 
 
 def validate_cases(cases):
@@ -22,10 +22,11 @@ def validate_cases(cases):
         ids.add(identity)
         if not isinstance(question, str) or not question.strip():
             raise ValueError(f'Case {identity} needs a nonempty question.')
-        if not isinstance(case.get('expected_status', 'rows'), str) or case.get('expected_status', 'rows') not in {'rows', 'unsupported'}:
+        expected = case.get('expected_status', 'rows')
+        if not isinstance(expected, str) or expected not in {'rows', 'unsupported', 'clarification'}:
             raise ValueError(f'Case {identity} has an unsupported expected_status.')
         rows = []
-        if case.get('expected_status') != 'unsupported':
+        if expected == 'rows':
             rows = case.get('expected_rows')
             if not isinstance(rows, list) or not all(isinstance(row, list) for row in rows):
                 raise ValueError(f'Case {identity} needs expected_rows as an array of arrays.')
