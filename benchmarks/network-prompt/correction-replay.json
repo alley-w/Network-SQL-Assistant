@@ -1,0 +1,237 @@
+{
+ "scope": "Correction step only, replayed from the recorded first attempts after the held-out results were inspected. A null final_hint means the correction request was unchanged, so the recorded result stands.",
+ "cases": [
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "round2",
+   "id": "lowercase_vancouver_inventory",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "round2",
+   "id": "missing_interface_errors",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "round2",
+   "id": "missing_firmware_inventory",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "round2",
+   "id": "missing_outage_events",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "orion",
+   "id": "sites",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "orion",
+   "id": "bandwidth",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "operations",
+   "id": "unack_open",
+   "frozen_status": "wrong_result",
+   "final_hint": null,
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "operations",
+   "id": "open_critical",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "operations",
+   "id": "trigger_dates",
+   "frozen_status": "wrong_result",
+   "final_hint": null,
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "operations",
+   "id": "complete_loss",
+   "frozen_status": "execution_error",
+   "final_hint": null,
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "operations",
+   "id": "notifications",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "challenge",
+   "id": "never_high_cpu",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "challenge",
+   "id": "missing_interface_data",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "challenge",
+   "id": "missing_outage_data",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "development",
+   "id": "cleared_warnings",
+   "frozen_status": "wrong_result",
+   "final_hint": null,
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "development",
+   "id": "hot_and_slow",
+   "frozen_status": "wrong_result",
+   "final_hint": null,
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "development",
+   "id": "alerts_on_one_day",
+   "frozen_status": "execution_error",
+   "final_hint": null,
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "development",
+   "id": "acknowledged_by",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "development",
+   "id": "affected_users",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-3b-instruct",
+   "suite": "development",
+   "id": "offline_duration",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "challenge",
+   "id": "sites_with_spikes",
+   "frozen_status": "pass",
+   "final_hint": "sites has no site_id column. Use sites.id, as in devices.site_id = sites.id.",
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "development",
+   "id": "unknown_response_hosts",
+   "frozen_status": "wrong_result",
+   "final_hint": "devices has no device_id column. Use devices.id, as in network_metrics.device_id = devices.id.",
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "development",
+   "id": "acknowledged_by",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "development",
+   "id": "offline_duration",
+   "frozen_status": "wrong_abstention",
+   "final_hint": "devices has no device_id column. Use devices.id, as in network_metrics.device_id = devices.id.",
+   "final_passed": false
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "operations",
+   "id": "slow_records",
+   "frozen_status": "pass",
+   "final_hint": "devices has no device_id column. Use devices.id, as in network_metrics.device_id = devices.id.",
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "operations",
+   "id": "loss_records",
+   "frozen_status": "wrong_result",
+   "final_hint": "devices has no device_id column. Use devices.id, as in network_metrics.device_id = devices.id.",
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "operations",
+   "id": "open_critical",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "operations",
+   "id": "acked_open",
+   "frozen_status": "wrong_result",
+   "final_hint": "devices has no device_id column. Use devices.id, as in alert_occurrences.device_id = devices.id.",
+   "final_passed": true
+  },
+  {
+   "model": "qwen2.5-7b-instruct",
+   "suite": "operations",
+   "id": "trigger_dates",
+   "frozen_status": "pass",
+   "final_hint": null,
+   "final_passed": true
+  }
+ ]
+}

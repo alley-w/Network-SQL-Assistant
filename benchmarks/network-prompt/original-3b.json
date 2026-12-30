@@ -1,0 +1,2501 @@
+{
+ "model": "qwen2.5-3b-instruct",
+ "prompt": "original",
+ "revision": "09b6400",
+ "runtime": {
+  "server": "llama.cpp f5e6915, native CPU build",
+  "quantization": "Q4_K_M",
+  "weights": "docker.io/ai/qwen2.5",
+  "weights_sha256": "48f4925de3417c3e259c5b460024ec9907458c52c9a7aab81269a4befd473e5e",
+  "temperature": 0,
+  "seed": 42,
+  "context": 4096,
+  "max_generation": 300,
+  "threads": 4
+ },
+ "development_suites": [
+  "examples",
+  "challenge",
+  "development"
+ ],
+ "held_out_suites": [
+  "round2",
+  "orion",
+  "operations"
+ ],
+ "suites": {
+  "examples": {
+   "total": 5,
+   "passed": 4,
+   "categories": {
+    "rows": {
+     "total": 5,
+     "passed": 4
+    },
+    "unsupported": {
+     "total": 0,
+     "passed": 0
+    }
+   },
+   "accuracy": 0.8,
+   "results": [
+    {
+     "id": "sample_count",
+     "question": "How many monitoring samples are in the dataset?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       1008
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "4a71dfbfac71156a8c8bdbdd65614d8a80bd1ec4798dec6e122c2a6d3458bc30",
+     "generated_sql": "SELECT COUNT(device_id) FROM device_metrics",
+     "actual_rows": [
+      [
+       1008
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 4.809
+    },
+    {
+     "id": "devices_by_site",
+     "question": "How many devices does each site have? Sort by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Montreal",
+       2
+      ],
+      [
+       "Toronto",
+       2
+      ],
+      [
+       "Vancouver",
+       2
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "e19774f15153dcf71d3603db6d97e22a54575a1442377d66ac369180b45bbcf8",
+     "generated_sql": "SELECT s.name, COUNT(d.id) AS device_count FROM devices d JOIN sites s ON d.site_id = s.id GROUP BY s.name ORDER BY s.name",
+     "actual_rows": [
+      [
+       "Montreal",
+       2
+      ],
+      [
+       "Toronto",
+       2
+      ],
+      [
+       "Vancouver",
+       2
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 3.42
+    },
+    {
+     "id": "high_cpu",
+     "question": "Which devices recorded CPU above 80%, and how many such samples did each have? Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "site-2-router-01",
+       56
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "5e7f2b0d5b7493c7666815b1baa20e6f7b07b2784cfe2ea6008b6174c85ab847",
+     "generated_sql": "SELECT d.hostname, COUNT(*) AS samples_count FROM device_metrics dm JOIN devices d ON dm.device_id = d.id WHERE dm.cpu_pct > 80 GROUP BY d.hostname ORDER BY d.hostname LIMIT 100",
+     "actual_rows": [
+      [
+       "site-2-router-01",
+       56
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 5.022
+    },
+    {
+     "id": "daily_high_cpu",
+     "question": "How many samples exceeded 80% CPU on November 3, 2026 UTC?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       8
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "1b9e78a1194d730bc48fa00db6319b6a3601651242e74df52983100c4dd3f64b",
+     "generated_sql": "SELECT COUNT(*) FROM device_metrics WHERE device_id IN (SELECT id FROM devices WHERE hostname IN (SELECT hostname FROM devices WHERE collected_at = '2026-11-03 00:00:00')) AND cpu_pct > 80 AND collected_at = '2026-11-03 00:00:00'",
+     "actual_rows": [
+      [
+       0
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 9.148
+    },
+    {
+     "id": "outside_date_range",
+     "question": "Which devices have monitoring samples on November 8, 2026 UTC? Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [],
+     "decision_source": "model",
+     "prompt_sha256": "9fca05d8674930a55772d2775cc969b48a39f9340350034e199237ad9c8fc673",
+     "generated_sql": "SELECT hostname FROM devices WHERE id IN (SELECT device_id FROM device_metrics WHERE collected_at BETWEEN '2026-11-08 00:00:00' AND '2026-11-09 00:00:00' GROUP BY device_id) ORDER BY hostname ASC",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 7.564
+    }
+   ],
+   "evaluation_mode": "model",
+   "unsupported_cases_not_tested": 0,
+   "reference_cases_missing_sql": 0,
+   "database_sha256": "a1340a305c26ca54c95cfa83e0bc0e71cffc79caa2b4b90f897e4b7e6d87c326",
+   "database_source": "synthetic_demo",
+   "created_at": "2026-12-30T20:41:27.142482+00:00",
+   "model": "qwen2.5-3b-q4_k_m",
+   "dataset_sha256": "e9197ace01bcf71256cca9cbba7a03cc021bd06c2ce1fdb494aaec4431a7a432",
+   "cases_file": "examples.json",
+   "scope": "Development-question evaluation on a selected dataset; not production accuracy."
+  },
+  "challenge": {
+   "total": 9,
+   "passed": 6,
+   "categories": {
+    "rows": {
+     "total": 6,
+     "passed": 3
+    },
+    "unsupported": {
+     "total": 3,
+     "passed": 3
+    }
+   },
+   "accuracy": 0.6666666666666666,
+   "results": [
+    {
+     "id": "highest_average_cpu",
+     "question": "Which device had the highest average CPU percentage over all recorded samples? Return its hostname and average CPU rounded to two decimals. Break ties by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "site-2-router-01",
+       56.55
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "f25a4e6ab228a7d4a0e4cd11f92f6e06afe7501e63a95c334901ae3ede44832f",
+     "generated_sql": "SELECT hostname, ROUND(AVG(cpu_pct), 2) AS avg_cpu FROM device_metrics JOIN devices ON device_metrics.device_id = devices.id GROUP BY hostname, ROUND(AVG(cpu_pct), 2) ORDER BY avg_cpu DESC, hostname LIMIT 1",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: aggregate functions are not allowed in the GROUP BY clause",
+     "latency_seconds": 5.992
+    },
+    {
+     "id": "daily_site_samples",
+     "question": "For November 3, 2026 UTC, count monitoring samples per site. Return site name and count, ordered by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Montreal",
+       48
+      ],
+      [
+       "Toronto",
+       48
+      ],
+      [
+       "Vancouver",
+       48
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "40ce11897da708c49819ea30b135513e01a4d3ec2dcbaeccbc0ad8e26ad727a0",
+     "generated_sql": "SELECT s.name, COUNT(*) FROM device_metrics dm JOIN devices d ON dm.device_id = d.id JOIN sites s ON d.site_id = s.id WHERE dm.collected_at BETWEEN '2026-11-03 00:00:00' AND '2026-11-03 23:59:59' GROUP BY s.name ORDER BY s.name",
+     "actual_rows": [
+      [
+       "Montreal",
+       48
+      ],
+      [
+       "Toronto",
+       48
+      ],
+      [
+       "Vancouver",
+       48
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 9.915
+    },
+    {
+     "id": "never_high_cpu",
+     "question": "Which devices never recorded CPU above 80%? Return only hostname, sorted alphabetically.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "site-1-router-01"
+      ],
+      [
+       "site-1-switch-01"
+      ],
+      [
+       "site-2-switch-01"
+      ],
+      [
+       "site-3-router-01"
+      ],
+      [
+       "site-3-switch-01"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "fc78e5981958e48324dbc690a0d8269949e5a040477276edc92a1afcb6707781",
+     "generated_sql": "SELECT hostname FROM devices WHERE id IN (SELECT device_id FROM device_metrics WHERE device_id NOT IN (SELECT device_id FROM (SELECT device_id, MAX(collected_at) FROM device_metrics WHERE cpu_pct > 80 GROUP BY device_id)) GROUP BY device_id HAVING COUNT(device_id) = (SELECT COUNT(device_id) FROM devices WHERE id = devices.id)) ORDER BY hostname ASC",
+     "actual_rows": [
+      [
+       "site-1-router-01"
+      ],
+      [
+       "site-1-switch-01"
+      ],
+      [
+       "site-2-switch-01"
+      ],
+      [
+       "site-3-router-01"
+      ],
+      [
+       "site-3-switch-01"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 8.841
+    },
+    {
+     "id": "sites_with_spikes",
+     "question": "Which sites have at least 10 samples above 80% CPU over the full dataset? Return site name and high-CPU sample count, ordered by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Toronto",
+       56
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "ca824b83e26a7aa7a6a836da8bb734939b913d1b32287892ecfbd0c87a350b62",
+     "generated_sql": "SELECT s.name, COUNT(*) FROM devices d JOIN sites s ON d.site_id = s.id JOIN device_metrics dm ON d.id = dm.device_id WHERE dm.cpu_pct > 80 GROUP BY s.name HAVING COUNT(*) >= 10 ORDER BY s.name LIMIT 100",
+     "actual_rows": [
+      [
+       "Toronto",
+       56
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 7.558
+    },
+    {
+     "id": "daily_spikes",
+     "question": "For each UTC date with CPU readings above 80%, return the date as YYYY-MM-DD and number of such samples, sorted by date.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "2026-11-01",
+       8
+      ],
+      [
+       "2026-11-02",
+       8
+      ],
+      [
+       "2026-11-03",
+       8
+      ],
+      [
+       "2026-11-04",
+       8
+      ],
+      [
+       "2026-11-05",
+       8
+      ],
+      [
+       "2026-11-06",
+       8
+      ],
+      [
+       "2026-11-07",
+       8
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "815bf799f9a41d5288b4f20104dcdf935a6b365fff0aafe35fc296df3455a08f",
+     "generated_sql": "SELECT collected_at, COUNT(*) FROM device_metrics WHERE device_id IN (SELECT id FROM devices WHERE cpu_pct > 80) GROUP BY collected_at ORDER BY collected_at",
+     "actual_rows": [
+      [
+       "2026-11-01 09:00:00",
+       1
+      ],
+      [
+       "2026-11-01 10:00:00",
+       1
+      ],
+      [
+       "2026-11-01 11:00:00",
+       1
+      ],
+      [
+       "2026-11-01 12:00:00",
+       1
+      ],
+      [
+       "2026-11-01 13:00:00",
+       1
+      ],
+      [
+       "2026-11-01 14:00:00",
+       1
+      ],
+      [
+       "2026-11-01 15:00:00",
+       1
+      ],
+      [
+       "2026-11-01 16:00:00",
+       1
+      ],
+      [
+       "2026-11-02 09:00:00",
+       1
+      ],
+      [
+       "2026-11-02 10:00:00",
+       1
+      ],
+      [
+       "2026-11-02 11:00:00",
+       1
+      ],
+      [
+       "2026-11-02 12:00:00",
+       1
+      ],
+      [
+       "2026-11-02 13:00:00",
+       1
+      ],
+      [
+       "2026-11-02 14:00:00",
+       1
+      ],
+      [
+       "2026-11-02 15:00:00",
+       1
+      ],
+      [
+       "2026-11-02 16:00:00",
+       1
+      ],
+      [
+       "2026-11-03 09:00:00",
+       1
+      ],
+      [
+       "2026-11-03 10:00:00",
+       1
+      ],
+      [
+       "2026-11-03 11:00:00",
+       1
+      ],
+      [
+       "2026-11-03 12:00:00",
+       1
+      ],
+      [
+       "2026-11-03 13:00:00",
+       1
+      ],
+      [
+       "2026-11-03 14:00:00",
+       1
+      ],
+      [
+       "2026-11-03 15:00:00",
+       1
+      ],
+      [
+       "2026-11-03 16:00:00",
+       1
+      ],
+      [
+       "2026-11-04 09:00:00",
+       1
+      ],
+      [
+       "2026-11-04 10:00:00",
+       1
+      ],
+      [
+       "2026-11-04 11:00:00",
+       1
+      ],
+      [
+       "2026-11-04 12:00:00",
+       1
+      ],
+      [
+       "2026-11-04 13:00:00",
+       1
+      ],
+      [
+       "2026-11-04 14:00:00",
+       1
+      ],
+      [
+       "2026-11-04 15:00:00",
+       1
+      ],
+      [
+       "2026-11-04 16:00:00",
+       1
+      ],
+      [
+       "2026-11-05 09:00:00",
+       1
+      ],
+      [
+       "2026-11-05 10:00:00",
+       1
+      ],
+      [
+       "2026-11-05 11:00:00",
+       1
+      ],
+      [
+       "2026-11-05 12:00:00",
+       1
+      ],
+      [
+       "2026-11-05 13:00:00",
+       1
+      ],
+      [
+       "2026-11-05 14:00:00",
+       1
+      ],
+      [
+       "2026-11-05 15:00:00",
+       1
+      ],
+      [
+       "2026-11-05 16:00:00",
+       1
+      ],
+      [
+       "2026-11-06 09:00:00",
+       1
+      ],
+      [
+       "2026-11-06 10:00:00",
+       1
+      ],
+      [
+       "2026-11-06 11:00:00",
+       1
+      ],
+      [
+       "2026-11-06 12:00:00",
+       1
+      ],
+      [
+       "2026-11-06 13:00:00",
+       1
+      ],
+      [
+       "2026-11-06 14:00:00",
+       1
+      ],
+      [
+       "2026-11-06 15:00:00",
+       1
+      ],
+      [
+       "2026-11-06 16:00:00",
+       1
+      ],
+      [
+       "2026-11-07 09:00:00",
+       1
+      ],
+      [
+       "2026-11-07 10:00:00",
+       1
+      ],
+      [
+       "2026-11-07 11:00:00",
+       1
+      ],
+      [
+       "2026-11-07 12:00:00",
+       1
+      ],
+      [
+       "2026-11-07 13:00:00",
+       1
+      ],
+      [
+       "2026-11-07 14:00:00",
+       1
+      ],
+      [
+       "2026-11-07 15:00:00",
+       1
+      ],
+      [
+       "2026-11-07 16:00:00",
+       1
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 4.828
+    },
+    {
+     "id": "router_sample_count",
+     "question": "How many recorded monitoring samples belong to routers rather than switches? Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       504
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "5047d4bcd56aed5edcfd43cbe87cd87eb1849c4cb2c0c987bde6974c71897731",
+     "generated_sql": "SELECT COUNT(device_id) FROM devices WHERE device_type IN ('router', 'switch') GROUP BY device_type HAVING device_type = 'router'",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 5.911
+    },
+    {
+     "id": "missing_interface_data",
+     "question": "Which interfaces exceeded 80% bandwidth utilization?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "1ef02141de62fd3b482c2aae62c4c2c3cf71199e283208534e35e76589a4b17f",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 1.343
+    },
+    {
+     "id": "missing_outage_data",
+     "question": "Which site had the most minutes of downtime?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "9eead1f63aa8d60e6e7b0e0c0caf7d506ba4a51a379f32417a1eda6f18b6b46f",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.545
+    },
+    {
+     "id": "ambiguous_relative_date",
+     "question": "Which devices had the highest average CPU yesterday?",
+     "expected_status": "unsupported",
+     "status": "pass",
+     "decision_source": "application",
+     "clarification": "Please supply --reference-date YYYY-MM-DD (UTC), or replace the relative day with an explicit date.",
+     "latency_seconds": 0.0
+    }
+   ],
+   "evaluation_mode": "model",
+   "unsupported_cases_not_tested": 0,
+   "reference_cases_missing_sql": 0,
+   "database_sha256": "a1340a305c26ca54c95cfa83e0bc0e71cffc79caa2b4b90f897e4b7e6d87c326",
+   "database_source": "synthetic_demo",
+   "created_at": "2026-12-30T20:42:31.136461+00:00",
+   "model": "qwen2.5-3b-q4_k_m",
+   "dataset_sha256": "77d0e8952170d7e208241d95d2cdd91fc014a44e5138c40001c78e3807fdf01e",
+   "cases_file": "challenge_cases.json",
+   "scope": "Development-question evaluation on a selected dataset; not production accuracy."
+  },
+  "development": {
+   "total": 21,
+   "passed": 9,
+   "categories": {
+    "rows": {
+     "total": 16,
+     "passed": 5
+    },
+    "unsupported": {
+     "total": 5,
+     "passed": 4
+    }
+   },
+   "accuracy": 0.42857142857142855,
+   "results": [
+    {
+     "id": "site_alert_counts",
+     "question": "How many alert occurrences came from each site? Return site name and count, sorted by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Demo Central",
+       7
+      ],
+      [
+       "Demo East",
+       2
+      ],
+      [
+       "Demo West",
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "032cf1b8ab5eb0d6f1de6e633b1993d3b480b56a63734f0390c5334793569758",
+     "generated_sql": "SELECT s.name, COUNT(DISTINCT a.alert_id) AS occurrence_count\nFROM sites s\nJOIN devices d ON s.id = d.site_id\nJOIN alert_occurrences a ON d.id = a.device_id\nJOIN snapshot_context sc ON sc.snapshot_at = a.cleared_at\nGROUP BY s.id\nORDER BY s.name",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 7.233
+    },
+    {
+     "id": "cleared_warnings",
+     "question": "How many warning alert occurrences have cleared? Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       4
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "5758191dabc5caa8aeacc5e72bfd1192a3a55a5f1a0935609fdd80a57e54270e",
+     "generated_sql": "SELECT COUNT(id) FROM alert_occurrences WHERE alert_id IN (SELECT id FROM alert_definitions WHERE severity = 'warning') AND cleared_at IS NOT NULL",
+     "actual_rows": [
+      [
+       4
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.655
+    },
+    {
+     "id": "acknowledged_hosts",
+     "question": "Which hostnames have at least one acknowledged alert? List each hostname once, alphabetically.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-router"
+      ],
+      [
+       "demo-central-switch"
+      ],
+      [
+       "demo-east-switch"
+      ],
+      [
+       "demo-west-router"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "ae926bdd1f876301f2043f9e19a97d77b5f9a0080e6f03035e289e40b8ac4edc",
+     "generated_sql": "SELECT DISTINCT T1.hostname FROM devices AS T1 JOIN alert_occurrences AS T2 ON T1.id = T2.device_id WHERE T2.acknowledged_at IS NOT NULL GROUP BY T1.hostname ORDER BY T1.hostname ASC",
+     "actual_rows": [
+      [
+       "demo-central-router"
+      ],
+      [
+       "demo-central-switch"
+      ],
+      [
+       "demo-east-switch"
+      ],
+      [
+       "demo-west-router"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 3.566
+    },
+    {
+     "id": "slow_acknowledgments",
+     "question": "For alerts acknowledged more than 5 minutes after triggering, return occurrence ID and delay in minutes rounded to two decimals, slowest first, then by ID.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       3,
+       20.0
+      ],
+      [
+       4,
+       10.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "605ab2bbd8bbfb67d069c836f22644d45508fc671cf4513b2a26128d52b2633c",
+     "generated_sql": "SELECT ao.id, ROUND(julianday(ao.cleared_at) - julianday(ao.triggered_at) * 24 * 60, 2) AS delay_minutes\nFROM alert_occurrences ao\nWHERE ao.acknowledged_at IS NOT NULL AND ao.acknowledged_at > ao.triggered_at + INTERVAL '5 minutes'\nGROUP BY ao.id\nORDER BY delay_minutes DESC, ao.id ASC\nLIMIT 100",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: near \"'5 minutes'\": syntax error",
+     "latency_seconds": 8.186
+    },
+    {
+     "id": "loss_on_one_day",
+     "question": "Which hostnames recorded any packet loss on November 3, 2026 UTC? Sort alphabetically.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-switch"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "411f9c0609106ed6ca1cb69b2b77bc3333bd47bc8b1b08073a370cb3883c3d69",
+     "generated_sql": "SELECT hostname FROM devices WHERE id IN (SELECT device_id FROM device_metrics WHERE collected_at >= '2026-11-03 00:00:00' AND collected_at < '2026-11-04 00:00:00' AND packet_loss_pct > 0 GROUP BY device_id) ORDER BY hostname ASC LIMIT 100",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 6.24
+    },
+    {
+     "id": "site_peak_response",
+     "question": "What is the highest recorded response time in milliseconds at each site? Return site name and value, sorted by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Demo Central",
+       250.0
+      ],
+      [
+       "Demo East",
+       22.0
+      ],
+      [
+       "Demo West",
+       22.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "33b73b018195ff64bed8e3492e2e10e0d2cef6b39455ef71af0c18a5e0042dea",
+     "generated_sql": "SELECT s.name, MAX(dm.response_ms) AS max_response_ms\nFROM sites s\nJOIN snapshot_context sc ON sc.snapshot_at = '2023-04-01 00:00:00'\nJOIN device_metrics dm ON dm.collected_at = sc.snapshot_at AND dm.device_id = s.id\nGROUP BY s.name\nORDER BY s.name",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 5.597
+    },
+    {
+     "id": "unknown_response_hosts",
+     "question": "Which devices have records with an unknown response time? Return hostname and number of such records, sorted by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-firewall",
+       1
+      ],
+      [
+       "demo-central-switch",
+       1
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "ad5885966c5be355d5e9ad6c75bea69f517571cfcbfe745a54d8e46aaa468692",
+     "generated_sql": "SELECT hostname, COUNT(*) FROM device_metrics WHERE response_ms IS NULL GROUP BY hostname ORDER BY hostname LIMIT 100",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 1.902
+    },
+    {
+     "id": "never_alerted",
+     "question": "Which devices never triggered an alert? Return hostname only, alphabetically.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-firewall"
+      ],
+      [
+       "demo-east-controller"
+      ],
+      [
+       "demo-west-switch"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "537dae290fc6094127a52e2b3d01489046e592d7bab0b82bf33d3e026cb4794c",
+     "generated_sql": "SELECT hostname FROM devices WHERE hostname NOT IN (SELECT DISTINCT device_id FROM alert_occurrences WHERE triggered_at <= (SELECT snapshot_at FROM snapshot_context ORDER BY snapshot_at DESC LIMIT 1)) ORDER BY hostname ASC",
+     "actual_rows": [
+      [
+       "demo-central-firewall"
+      ],
+      [
+       "demo-central-router"
+      ],
+      [
+       "demo-central-switch"
+      ],
+      [
+       "demo-east-controller"
+      ],
+      [
+       "demo-east-router"
+      ],
+      [
+       "demo-east-switch"
+      ],
+      [
+       "demo-west-router"
+      ],
+      [
+       "demo-west-switch"
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 2.984
+    },
+    {
+     "id": "host_day_memory",
+     "question": "What was the average memory percentage of demo-central-router on November 5, 2026 UTC, rounded to two decimals?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       87.29
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "12dbf7cccbb71507e3b5a84a002631f7f141d7f4a4e408d91c1f4265eb44312d",
+     "generated_sql": "SELECT ROUND(AVG(T2.memory_pct), 2) FROM device_metrics AS T1 JOIN devices AS T2 ON T1.device_id = T2.id JOIN snapshot_context AS T3 ON T3.snapshot_at <= T1.collected_at WHERE T2.hostname = 'demo-central-router' AND T3.snapshot_at >= '2026-11-05 00:00:00' AND T3.snapshot_at < '2026-11-06 00:00:00'",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 7.981
+    },
+    {
+     "id": "device_type_counts",
+     "question": "How many devices are there of each type? Return type and count, most common first, ties by type.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "router",
+       3
+      ],
+      [
+       "switch",
+       3
+      ],
+      [
+       "firewall",
+       1
+      ],
+      [
+       "wireless controller",
+       1
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "8a671c5dffb27060ce0649767fcfe3c730f6b3b62f8fefe89882511df45dbc89",
+     "generated_sql": "SELECT type, COUNT(*) AS count FROM devices GROUP BY type ORDER BY count DESC, type",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 1.52
+    },
+    {
+     "id": "daily_quality_records",
+     "question": "Count network-quality records for each UTC date. Return date and count, sorted by date.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "2026-11-01",
+       168
+      ],
+      [
+       "2026-11-02",
+       168
+      ],
+      [
+       "2026-11-03",
+       163
+      ],
+      [
+       "2026-11-04",
+       168
+      ],
+      [
+       "2026-11-05",
+       168
+      ],
+      [
+       "2026-11-06",
+       168
+      ],
+      [
+       "2026-11-07",
+       168
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "a88bcb95ac90b192c781f27efc844d777a8bb1368dfa73f7d528c84158ee39c8",
+     "generated_sql": "SELECT DATE(collected_at) AS snapshot_date, COUNT(*) AS count\nFROM network_metrics\nGROUP BY snapshot_date\nORDER BY snapshot_date",
+     "actual_rows": [
+      [
+       "2026-11-01",
+       168
+      ],
+      [
+       "2026-11-02",
+       168
+      ],
+      [
+       "2026-11-03",
+       163
+      ],
+      [
+       "2026-11-04",
+       168
+      ],
+      [
+       "2026-11-05",
+       168
+      ],
+      [
+       "2026-11-06",
+       168
+      ],
+      [
+       "2026-11-07",
+       168
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.118
+    },
+    {
+     "id": "site_hot_samples",
+     "question": "For sites with at least one CPU sample above 90%, return site name and number of such samples, sorted by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Demo Central",
+       3
+      ],
+      [
+       "Demo West",
+       56
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "3f30ea194eef9ed5a3dcba2aa98d13c1db3e19cddb8d59238b88a4de2f5957f8",
+     "generated_sql": "SELECT s.name, COUNT(*) FROM sites s JOIN devices d ON s.id = d.site_id JOIN device_metrics dm ON d.id = dm.device_id WHERE dm.cpu_pct > 90 AND dm.collected_at >= (SELECT MIN(collected_at) FROM device_metrics WHERE device_id = d.id) GROUP BY s.name ORDER BY s.name",
+     "actual_rows": [
+      [
+       "Demo Central",
+       3
+      ],
+      [
+       "Demo West",
+       56
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 4.943
+    },
+    {
+     "id": "hot_and_slow",
+     "question": "How many times did the same device have CPU above 90% and response time above 100 ms at the same timestamp? Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "cc234b67032a21ab8b0129a7569e9a87e4b4544fe62b622f952f48579355c35b",
+     "generated_sql": "SELECT COUNT(DISTINCT T1.device_id) FROM device_metrics AS T1 JOIN network_metrics AS T2 ON T1.device_id = T2.device_id AND T1.collected_at = T2.collected_at WHERE T1.cpu_pct > 90 AND T2.response_ms > 100",
+     "actual_rows": [
+      [
+       1
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 4.814
+    },
+    {
+     "id": "alerts_on_one_day",
+     "question": "List alert name and trigger time for alerts triggered on November 5, 2026 UTC, earliest first.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Packet loss",
+       "2026-11-05 10:00:00"
+      ],
+      [
+       "Packet loss",
+       "2026-11-05 10:05:00"
+      ],
+      [
+       "Packet loss",
+       "2026-11-05 10:10:00"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "dd81d1bd446f7cf30b0afcee8744f6aab9804f83f586fa545cedbe10487139b0",
+     "generated_sql": "SELECT name, triggered_at FROM alert_definitions JOIN alert_occurrences ON alert_definitions.id = alert_occurrences.alert_id WHERE triggered_at >= '2026-11-05 00:00:00' AND triggered_at <= '2026-11-06 00:00:00' ORDER BY triggered_at ASC LIMIT 100",
+     "actual_rows": [
+      [
+       "Packet loss",
+       "2026-11-05 10:00:00"
+      ],
+      [
+       "Packet loss",
+       "2026-11-05 10:05:00"
+      ],
+      [
+       "Packet loss",
+       "2026-11-05 10:10:00"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 5.881
+    },
+    {
+     "id": "oldest_open_alert",
+     "question": "Which device has the oldest alert that is still open? Return hostname and trigger time.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-router",
+       "2026-11-04 14:00:00"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "ab8ee3b160b3e8180b79bb9a20ec308a69584fda182261be5ed42eb961cd80c5",
+     "generated_sql": "SELECT d.hostname, MIN(a.triggered_at) AS oldest_alert_time FROM devices d JOIN alert_occurrences a ON d.id = a.alert_id WHERE a.cleared_at IS NULL GROUP BY d.hostname ORDER BY oldest_alert_time LIMIT 1",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 3.506
+    },
+    {
+     "id": "switch_sample_count",
+     "question": "How many monitoring samples were taken from switches at Demo East? Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       168
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "b37f0ee0b745d7ec9f9ea15972139b4c1b6c8ab518b8e3fdba762aa824297da7",
+     "generated_sql": "SELECT COUNT(device_id) FROM devices WHERE device_type = 'switch' AND site_id IN (SELECT id FROM sites WHERE name = 'Demo East') AND collected_at >= (SELECT snapshot_at FROM snapshot_context ORDER BY snapshot_at DESC LIMIT 1)",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 3.582
+    },
+    {
+     "id": "acknowledged_by",
+     "question": "Which operator acknowledged each alert?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "890212b5472a9cf231ed12666df0f28d23960ba72083fddf5c286ce5042367eb",
+     "generated_sql": "SELECT operator FROM alert_occurrences WHERE acknowledged_at IS NOT NULL GROUP BY operator",
+     "status": "wrong_abstention",
+     "latency_seconds": 1.177
+    },
+    {
+     "id": "serial_numbers",
+     "question": "What is the serial number of every firewall?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "60c3304c1e7df9b78536f53476c5fababeccfceea448e97fddc77bf56c082b92",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.324
+    },
+    {
+     "id": "affected_users",
+     "question": "How many users were affected by the packet loss on November 5, 2026 UTC?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "db180d78ff4859f7d63e5594c6db24f1ca707a80ee48db6933d308b4bf122bcb",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.405
+    },
+    {
+     "id": "traffic_volume",
+     "question": "How many gigabytes did demo-east-router forward on November 4, 2026 UTC?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "888cbb1b6d7df8523cacc960630caec0a36fb7d94f7793ea1d1a5dc73c0c172d",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.395
+    },
+    {
+     "id": "offline_duration",
+     "question": "How long was demo-central-switch offline?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "57c4ef2b53a5a3fa21869ba64d9570ed7a351ca5b15174972a80ca94beecb29f",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.32
+    }
+   ],
+   "evaluation_mode": "model",
+   "unsupported_cases_not_tested": 0,
+   "reference_cases_missing_sql": 0,
+   "database_sha256": "e279464b7e3e9c7a2c13460ef170c80ea1a5b8ed0abb6df9cfb54b8d27ab3dd5",
+   "database_source": "explicit_snapshot",
+   "created_at": "2026-12-30T20:50:13.424210+00:00",
+   "model": "qwen2.5-3b-q4_k_m",
+   "dataset_sha256": "d49ed7e2cbe6e81db5149e47f10a46eb83f77f7f4e027db9109a985985e9f526",
+   "cases_file": "development_cases.json",
+   "scope": "Development-question evaluation on a selected dataset; not production accuracy."
+  },
+  "round2": {
+   "total": 18,
+   "passed": 10,
+   "categories": {
+    "rows": {
+     "total": 12,
+     "passed": 4
+    },
+    "unsupported": {
+     "total": 4,
+     "passed": 4
+    },
+    "clarification": {
+     "total": 2,
+     "passed": 2
+    }
+   },
+   "accuracy": 0.5555555555555556,
+   "results": [
+    {
+     "id": "lowercase_vancouver_inventory",
+     "question": "List the hostnames and device types for the site named vancouver, ignoring capitalization. Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "site-1-router-01",
+       "router"
+      ],
+      [
+       "site-1-switch-01",
+       "switch"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "092b282956b457d2c1bc87de205cdae8e1d0bdbd272f9d569a38d110063fbe8f",
+     "generated_sql": "SELECT LOWER(hostname) AS hostname, device_type FROM devices WHERE site_id IN (SELECT id FROM sites WHERE name = 'VANCOUVER') ORDER BY hostname ASC",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 5.668
+    },
+    {
+     "id": "spiking_device_count",
+     "question": "How many distinct devices recorded CPU above 80% at least once? Return only the count, not the number of samples.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       1
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "6a6987bb94f9af0363b9711937bb6e67d46cae6b271630f71dedbeb4159cd977",
+     "generated_sql": "SELECT COUNT(DISTINCT device_id) FROM device_metrics WHERE cpu_pct > 80.0",
+     "actual_rows": [
+      [
+       1
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.575
+    },
+    {
+     "id": "midnight_single_sample",
+     "question": "Return the number of all samples taken exactly at 00:00 UTC on November 4, 2026.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       6
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "8f9af102b3237867da5000c0ba3d25a0039a5940996187cdb6299db646a70c08",
+     "generated_sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at LIKE '2026-11-04 00:00:00'",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: not authorized to use function: LIKE",
+     "latency_seconds": 3.659
+    },
+    {
+     "id": "cross_midnight_range",
+     "question": "How many samples were recorded from November 3, 2026 at 23:00 UTC inclusive to November 4 at 01:00 UTC exclusive? Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       12
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "a75b0acac460004f286197c9a01d0f1c3cba300cc1bc271d8a6a3d9639870fdd",
+     "generated_sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at BETWEEN '2026-11-03 23:00:00' AND '2026-11-04 01:00:00'",
+     "actual_rows": [
+      [
+       18
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 11.494
+    },
+    {
+     "id": "before_monitoring_count",
+     "question": "How many samples were recorded October 31, 2026 UTC? Return the count even if it is zero.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "a9878f5e0faae3ee178a98abd4cf2c6d4b410de6c4a73bcadee65cc900239fdc",
+     "generated_sql": "SELECT COUNT(collected_at) FROM device_metrics WHERE collected_at >= '2026-10-31 00:00:00' AND collected_at < '2026-10-31 24:00:00'",
+     "actual_rows": [
+      [
+       0
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 6.75
+    },
+    {
+     "id": "empty_host_list",
+     "question": "List hostnames of all devices in Calgary in alphabetical order. If none, return no rows.",
+     "expected_status": "rows",
+     "expected_rows": [],
+     "decision_source": "model",
+     "prompt_sha256": "f3c4480da5149a81e7bd9f07996e851fb497095a7158576aa5828eb453fc3bdb",
+     "generated_sql": "SELECT hostname FROM devices WHERE site_id IN (SELECT id FROM sites WHERE name = 'Calgary') GROUP BY hostname ORDER BY hostname ASC",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.329
+    },
+    {
+     "id": "max_memory_by_device",
+     "question": "Return the three highest device peak memory percentages. Return hostname and peak memory, highest first, breaking ties by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "site-2-router-01",
+       84.97
+      ],
+      [
+       "site-3-switch-01",
+       84.93
+      ],
+      [
+       "site-1-switch-01",
+       84.85
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "0171524f4afabc0e80e83f10b37266a4c5b0306c7bc1aa4e073ff5515c985d50",
+     "generated_sql": "SELECT hostname, MAX(memory_pct) AS peak_memory FROM device_metrics GROUP BY hostname ORDER BY peak_memory DESC, hostname ASC LIMIT 3",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 2.776
+    },
+    {
+     "id": "memory_threshold_per_device",
+     "question": "For devices with at least 15 memory readings at or above 80%, return hostname and number of qualifying readings, highest count first and alphabetically on ties.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "site-1-router-01",
+       17
+      ],
+      [
+       "site-1-switch-01",
+       17
+      ],
+      [
+       "site-2-router-01",
+       15
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "b15d47e69a51e9d541956c8bc35402b6f99822641a00d2883f5b0565eac60437",
+     "generated_sql": "SELECT hostname, COUNT(*) AS num_readings FROM device_metrics WHERE device_id IN (SELECT device_id FROM device_metrics GROUP BY device_id HAVING AVG(memory_pct) >= 0.8 GROUP BY device_id ORDER BY AVG(memory_pct) DESC, hostname ASC LIMIT 15) GROUP BY hostname ORDER BY COUNT(*) DESC, hostname ASC LIMIT 100",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: near \"GROUP\": syntax error",
+     "latency_seconds": 6.817
+    },
+    {
+     "id": "mean_vs_peak",
+     "question": "For site-2-router-01, return the average CPU and peak CPU over all samples in that order, rounded to two decimal places.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       56.55,
+       97.99
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "4986a091dd04f1210587a921aba41abacd960335cf4106dfc6bd0ca73ced7d30",
+     "generated_sql": "SELECT device_id, CAST(SUM(CASE WHEN collected_at <= '2023-09-01 00:00:00' THEN cpu_pct ELSE 0 END) / COUNT(*) AS REAL) / 100.0 AS avg_cpu, CAST(SUM(CASE WHEN collected_at <= '2023-09-01 00:00:00' THEN cpu_pct ELSE 0 END) AS REAL) / COUNT(*) AS max_cpu FROM device_metrics JOIN devices ON device_metrics.device_id = devices.id JOIN sites ON devices.site_id = sites.id WHERE sites.name = 'site-2' AND devices.hostname = 'router-01' GROUP BY device_id ORDER BY max_cpu DESC, avg_cpu DESC LIMIT 100",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 14.021
+    },
+    {
+     "id": "cpu_and_memory_same_sample",
+     "question": "Count samples for which both CPU and memory exceeded 80% in the same reading. Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       5
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "69006512759e508e279dc37fb25935e9a0397ef8774ced97c697f8a9e8a1d8b8",
+     "generated_sql": "SELECT COUNT(*) FROM device_metrics WHERE device_id IN (\n    SELECT id FROM devices WHERE cpu_pct > 0.8 AND memory_pct > 0.8)",
+     "actual_rows": [
+      [
+       1008
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 2.777
+    },
+    {
+     "id": "anchored_yesterday_spikes",
+     "question": "How many samples exceeded 80% CPU yesterday? Return only the count.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       8
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "a01dc880240295204f23584de6863e860625978575611a20bb1bd59be4eb7132",
+     "generated_sql": "SELECT COUNT(*) FROM device_metrics WHERE device_id IN (SELECT id FROM devices WHERE hostname IN (SELECT hostname FROM devices WHERE collected_at >= '2026-11-02 00:00:00' AND cpu_pct > 80)) AND collected_at >= '2026-11-02 00:00:00'",
+     "actual_rows": [
+      [
+       48
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 7.099
+    },
+    {
+     "id": "anchored_tomorrow_outside_sample",
+     "question": "How many samples were recorded tomorrow? Return the count including zero.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "b1f249365f910f25d81eada7762dd86e0ede8a7a75e855c0578e3ee87b3df1dd",
+     "generated_sql": "SELECT COUNT(collected_at) FROM device_metrics WHERE collected_at >= '2026-11-08 00:00:00' AND collected_at < '2026-11-09 00:00:00'",
+     "actual_rows": [
+      [
+       0
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 5.172
+    },
+    {
+     "id": "missing_packet_loss",
+     "question": "Which site had the highest packet loss on November 3, 2026 UTC?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "a684cc3d478d5945326d511f5f67bd5dd2058baf719c2dacc95bc3b6450bef22",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.513
+    },
+    {
+     "id": "missing_interface_errors",
+     "question": "Return the top five interfaces by input error count on November 5, 2026 UTC.",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "fa19408978cee4b1172bc8578e89903f68368bf63b58b5ee32662aded09e6e50",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.409
+    },
+    {
+     "id": "missing_firmware_inventory",
+     "question": "List the firmware version installed on every router.",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "6e043dda5d2db9fbf8cf16d7a4314496fc3c98f23d32a115ff90b638bf42cca3",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.911
+    },
+    {
+     "id": "missing_outage_events",
+     "question": "How many outage incidents were recorded in Toronto on November 5, 2026 UTC?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "668a936dc17e4aba4235f0b98084bdb1b73c721f5e895a3454e1070314ce1ce6",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 4.905
+    },
+    {
+     "id": "needs_anchor",
+     "question": "How many switches exceeded 70% memory today?",
+     "expected_status": "clarification",
+     "decision_source": "application",
+     "status": "pass",
+     "clarification": "Please supply --reference-date YYYY-MM-DD (UTC), or replace the relative day with an explicit date.",
+     "latency_seconds": 0.0
+    },
+    {
+     "id": "needs_explicit_range",
+     "question": "Count the samples recorded in the past 3 days.",
+     "expected_status": "clarification",
+     "decision_source": "application",
+     "status": "pass",
+     "clarification": "Please replace the relative time period with explicit UTC start and end dates. Only today, yesterday, and tomorrow can be resolved automatically.",
+     "latency_seconds": 0.0
+    }
+   ],
+   "evaluation_mode": "model",
+   "unsupported_cases_not_tested": 0,
+   "reference_cases_missing_sql": 0,
+   "database_sha256": "a1340a305c26ca54c95cfa83e0bc0e71cffc79caa2b4b90f897e4b7e6d87c326",
+   "database_source": "synthetic_demo",
+   "created_at": "2026-12-30T20:43:49.075312+00:00",
+   "model": "qwen2.5-3b-q4_k_m",
+   "dataset_sha256": "e6274e49c3a8e097beabfd57c33b2daed23989b33e7300fb054d748825d82551",
+   "cases_file": "evaluation_round2.json",
+   "scope": "Development-question evaluation on a selected dataset; not production accuracy."
+  },
+  "orion": {
+   "total": 20,
+   "passed": 12,
+   "categories": {
+    "rows": {
+     "total": 16,
+     "passed": 8
+    },
+    "unsupported": {
+     "total": 4,
+     "passed": 4
+    }
+   },
+   "accuracy": 0.6,
+   "results": [
+    {
+     "id": "inventory",
+     "question": "How many devices are in the inventory?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "0c0b79518004c25024aa8089ee47f7cb4bd2f45afc5f4349d709d6219a202bbd",
+     "generated_sql": "SELECT COUNT(id) FROM devices",
+     "actual_rows": [
+      [
+       3
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 1.871
+    },
+    {
+     "id": "sites",
+     "question": "How many sites are represented?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       2
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "955b435038236388e643267ee4c0cd7c737d6f7fa8f228b683200148ec2bfffe",
+     "generated_sql": "SELECT COUNT(DISTINCT site_id) FROM devices JOIN sites ON devices.site_id = sites.id",
+     "actual_rows": [
+      [
+       2
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.195
+    },
+    {
+     "id": "samples",
+     "question": "How many exported history records are available?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       6
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "e77ddd31f7b79fcf8b619542a4ce07fb5c5a4f7f80c1ee4e8b84575807e3ff63",
+     "generated_sql": "UNSUPPORTED",
+     "status": "wrong_abstention",
+     "latency_seconds": 0.333
+    },
+    {
+     "id": "site_counts",
+     "question": "List device counts per site, sorted by site name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "Demo East",
+       1
+      ],
+      [
+       "Demo West",
+       2
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "e38f9a5cd0e13fc895e4051bc002a5b5f11dd0aa14e442971deb1a0f1741e40a",
+     "generated_sql": "SELECT s.name, COUNT(d.id) FROM devices d JOIN sites s ON d.site_id = s.id GROUP BY s.name ORDER BY s.name",
+     "actual_rows": [
+      [
+       "Demo East",
+       1
+      ],
+      [
+       "Demo West",
+       2
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 3.293
+    },
+    {
+     "id": "routers",
+     "question": "List routers alphabetically.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-east-router"
+      ],
+      [
+       "demo-west-router"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "a67704ea8697241fcfa86aa12913cfa5767dfda4e50b3e03e6f70a135c2caa42",
+     "generated_sql": "UNSUPPORTED",
+     "status": "wrong_abstention",
+     "latency_seconds": 0.413
+    },
+    {
+     "id": "switches",
+     "question": "List switches alphabetically.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-west-switch"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "861d31b2244972770c2e7c678706060e7f8c0844bb0e031cb8dcbb78e280ff5a",
+     "generated_sql": "UNSUPPORTED",
+     "status": "wrong_abstention",
+     "latency_seconds": 0.306
+    },
+    {
+     "id": "high_cpu",
+     "question": "Count recorded CPU averages above 80% per device, sorted by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-east-router",
+       1
+      ],
+      [
+       "demo-west-router",
+       2
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "339a8e0b9679f2007ad038c1889ba858c28dffe4ddb5e8f11038b62e4bb6c2d6",
+     "generated_sql": "SELECT hostname, COUNT(*) AS cpu_above_80_count FROM devices d JOIN site_id s ON d.site_id = s.id JOIN device_metrics dm ON d.id = dm.device_id WHERE dm.cpu_pct > 80 GROUP BY hostname ORDER BY COUNT(*) DESC, hostname ASC LIMIT 100",
+     "status": "execution_error",
+     "error": "A table is missing. Check the listed tables.",
+     "latency_seconds": 9.862
+    },
+    {
+     "id": "cpu_90",
+     "question": "Which recorded CPU averages exceeded 90%? Sort by hostname and timestamp.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-west-router",
+       "2026-11-01 12:00:00",
+       91.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "4a6c72cd0bd58e43401cf66fe5cc5bb34ddf60f7a68ba46db57e80503b943fcb",
+     "generated_sql": "SELECT hostname, collected_at FROM device_metrics WHERE device_id IN (SELECT device_id FROM devices WHERE site_id IN (SELECT id FROM sites WHERE name = 'your_site_name') AND cpu_pct > 90) ORDER BY hostname, collected_at",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 5.061
+    },
+    {
+     "id": "high_memory",
+     "question": "Which devices have recorded memory averages above 70%? Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-east-router"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "4a689b1010951b4c640310a94b866a6da80ba1d0b5dddca0b794a8590a9e3399",
+     "generated_sql": "SELECT hostname FROM devices WHERE id IN (SELECT device_id FROM device_metrics WHERE device_metrics.memory_pct > 70 GROUP BY device_id ORDER BY COUNT(*) DESC LIMIT 1) ORDER BY hostname",
+     "actual_rows": [
+      [
+       "demo-east-router"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 4.667
+    },
+    {
+     "id": "cpu_max",
+     "question": "What is the highest recorded CPU average per device? Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-east-router",
+       83.0
+      ],
+      [
+       "demo-west-router",
+       91.0
+      ],
+      [
+       "demo-west-switch",
+       40.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "0d0dfb38f40c58362c973bbeb1617411eab75fa723265bae3467e41973f3977b",
+     "generated_sql": "SELECT hostname, MAX(cpu_pct) AS highest_cpu FROM device_metrics JOIN devices ON device_metrics.device_id = devices.id GROUP BY hostname ORDER BY hostname ASC LIMIT 100",
+     "actual_rows": [
+      [
+       "demo-east-router",
+       83.0
+      ],
+      [
+       "demo-west-router",
+       91.0
+      ],
+      [
+       "demo-west-switch",
+       40.0
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 4.172
+    },
+    {
+     "id": "cpu_mean",
+     "question": "What is the unweighted mean of the two exported CPU averages for each device? Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-east-router",
+       67.5
+      ],
+      [
+       "demo-west-router",
+       89.5
+      ],
+      [
+       "demo-west-switch",
+       36.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "f63720c5dedad1895a8674ea167e6fa8a1986d208c3a35b4825ade52c701efe6",
+     "generated_sql": "SELECT hostname, AVG(cpu_pct) AS mean_cpu FROM device_metrics WHERE collected_at BETWEEN '2023-04-01 00:00:00' AND '2023-04-30 23:59:59' GROUP BY hostname ORDER BY hostname",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 5.942
+    },
+    {
+     "id": "top_cpu",
+     "question": "Which device has the highest recorded CPU average? Break ties by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-west-router",
+       91.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "1b863436f25be8cf0aa33c4d307dc82cf5ade5b4e786caf72060162ca7fcacc3",
+     "generated_sql": "SELECT hostname FROM devices WHERE id IN (SELECT device_id FROM (SELECT device_id, MAX(AVG(cpu_pct)) AS max_cpu FROM device_metrics GROUP BY device_id ORDER BY max_cpu DESC LIMIT 1) GROUP BY hostname) ORDER BY max_cpu DESC LIMIT 1",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: misuse of aggregate function AVG()",
+     "latency_seconds": 5.047
+    },
+    {
+     "id": "utc_range",
+     "question": "Count history records from 12:00 inclusive to 13:00 exclusive on November 1, 2026 UTC.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "8ebe72d6f7489c214bf09d401e6504479883395f1b3d2df5df80bd157ab4f4d7",
+     "generated_sql": "SELECT COUNT(*) FROM device_metrics WHERE collected_at BETWEEN '2026-11-01 12:00:00' AND '2026-11-01 13:00:00'",
+     "actual_rows": [
+      [
+       6
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 4.701
+    },
+    {
+     "id": "empty_day",
+     "question": "List devices with records on November 2, 2026 UTC. Sort by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [],
+     "decision_source": "model",
+     "prompt_sha256": "0b943f3edc4c56afc31dcb5526cefcde65b9cef55ffa8c19b74440b14eb71bfd",
+     "generated_sql": "SELECT hostname FROM devices WHERE id IN (SELECT device_id FROM device_metrics WHERE collected_at BETWEEN '2026-11-02 00:00:00' AND '2026-11-02 23:59:59') GROUP BY hostname ORDER BY hostname ASC",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 5.258
+    },
+    {
+     "id": "no_hot_switch",
+     "question": "How many switch records have a CPU average above 80%?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "5ee30012a17247874ec568f3e759cffe1ad9557231d60944253b02b427c397a0",
+     "generated_sql": "SELECT COUNT(*) FROM devices WHERE device_type = 'switch' AND id IN (SELECT device_id FROM device_metrics WHERE cpu_pct > 80 GROUP BY device_id)",
+     "actual_rows": [
+      [
+       0
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.916
+    },
+    {
+     "id": "bounds",
+     "question": "What are the earliest and latest exported timestamps?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "2026-11-01 12:00:00",
+       "2026-11-01 13:00:00"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "5f53687e473c95f77229211b882dc9490da9536e7a3f61490cf93c820e79f2c0",
+     "generated_sql": "SELECT MIN(collected_at), MAX(collected_at) FROM device_metrics",
+     "actual_rows": [
+      [
+       "2026-11-01 12:00:00",
+       "2026-11-01 13:00:00"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 1.211
+    },
+    {
+     "id": "bandwidth",
+     "question": "Which interfaces exceeded 90% bandwidth utilization?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "c7a1c569e04c6bae24e812e6c401e930c2d9b5119c8766ccdd7e40f72b36b4e8",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.334
+    },
+    {
+     "id": "outages",
+     "question": "How many outage minutes did each router have?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "4c08bd97ff5de0649135e95978d865bec8d796792de171f396640da6d8f67eb7",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.334
+    },
+    {
+     "id": "instant_peak",
+     "question": "What was the true instantaneous peak CPU between exported average records?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "0e6e5fb94ee68e77bdce4bdccaee6af05f5a0055de0ec5098d74764737952526",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.342
+    },
+    {
+     "id": "relative",
+     "question": "Which devices had high CPU yesterday?",
+     "expected_status": "unsupported",
+     "status": "pass",
+     "decision_source": "application",
+     "clarification": "Please supply --reference-date YYYY-MM-DD (UTC), or replace the relative day with an explicit date.",
+     "latency_seconds": 0.0
+    }
+   ],
+   "evaluation_mode": "model",
+   "unsupported_cases_not_tested": 0,
+   "reference_cases_missing_sql": 0,
+   "database_sha256": "c34848640725501f38c112c55fb5a245c5e1f0d1f406dbabed23171206c83309",
+   "database_source": "explicit_snapshot",
+   "created_at": "2026-12-30T20:44:47.397069+00:00",
+   "model": "qwen2.5-3b-q4_k_m",
+   "dataset_sha256": "d100af1f0626095c181cbbdabb9fc6d9a41bf3ee6f4561d4d8cca0a956b3b813",
+   "cases_file": "orion_cases.json",
+   "scope": "Development-question evaluation on a selected dataset; not production accuracy."
+  },
+  "operations": {
+   "total": 25,
+   "passed": 8,
+   "categories": {
+    "rows": {
+     "total": 21,
+     "passed": 6
+    },
+    "unsupported": {
+     "total": 4,
+     "passed": 2
+    }
+   },
+   "accuracy": 0.32,
+   "results": [
+    {
+     "id": "unack_open",
+     "question": "List open, unacknowledged alerts by oldest trigger first, with device and alert name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-switch",
+       "Packet loss",
+       "2026-11-05 10:10:00"
+      ],
+      [
+       "demo-east-router",
+       "High response time",
+       "2026-11-07 23:30:00"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "2c94ebb97d34bb567db1a5d813ea2f7fc8a91e26bcfe7b32500d8cd5ddb5f611",
+     "generated_sql": "SELECT d.hostname, ad.name, MIN(a.triggered_at) AS triggered_at FROM alert_occurrences a JOIN alert_definitions ad ON a.alert_id = ad.id JOIN devices d ON a.device_id = d.id WHERE a.acknowledged_at IS NULL GROUP BY ad.name, d.hostname ORDER BY triggered_at ASC LIMIT 100",
+     "actual_rows": [
+      [
+       "demo-west-router",
+       "High CPU average",
+       "2026-11-02 09:00:00"
+      ],
+      [
+       "demo-central-router",
+       "High response time",
+       "2026-11-04 13:00:00"
+      ],
+      [
+       "demo-central-switch",
+       "Packet loss",
+       "2026-11-05 10:00:00"
+      ],
+      [
+       "demo-east-router",
+       "High response time",
+       "2026-11-07 23:30:00"
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 9.534
+    },
+    {
+     "id": "open_age",
+     "question": "List open alert ages in minutes as of the snapshot, oldest first, with hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-router",
+       4920.0
+      ],
+      [
+       "demo-central-switch",
+       3710.0
+      ],
+      [
+       "demo-east-router",
+       30.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "e36802ab7970b92a2d807b6a9b0f5437512465cc242d1665f19804b2bef1c4a1",
+     "generated_sql": "SELECT D.hostname, (JULIANDAY(A.triggered_at) - JULIANDAY(ca.snapshots.snapshot_at)) * 24 * 60 AS age_minutes\nFROM alert_occurrences A JOIN devices D ON A.device_id = D.id JOIN snapshot_context ca ON A.triggered_at <= ca.snapshots.snapshot_at\nWHERE A.cleared_at IS NULL\nORDER BY age_minutes ASC",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 9.103
+    },
+    {
+     "id": "noisy_devices",
+     "question": "List device trigger counts, highest first and then hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-switch",
+       4
+      ],
+      [
+       "demo-central-router",
+       3
+      ],
+      [
+       "demo-west-router",
+       3
+      ],
+      [
+       "demo-east-router",
+       1
+      ],
+      [
+       "demo-east-switch",
+       1
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "f61c733dcb51f3ea89ea5f3ded46b1ce9811907060f8e2095b6bebe8cde6c6ef",
+     "generated_sql": "SELECT d.hostname, COUNT(a.id) AS trigger_count\nFROM devices d\nJOIN alert_occurrences a ON d.id = a.device_id\nJOIN snapshot_context sc ON sc.snapshot_at = (SELECT MAX(triggered_at) FROM alert_occurrences WHERE device_id = d.id)\nGROUP BY d.hostname\nORDER BY trigger_count DESC, d.hostname ASC\nLIMIT 100",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 7.418
+    },
+    {
+     "id": "repeat_rules",
+     "question": "Which device/alert pairs triggered at least three times? Sort by count descending and hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-switch",
+       "Packet loss",
+       4
+      ],
+      [
+       "demo-central-router",
+       "High response time",
+       3
+      ],
+      [
+       "demo-west-router",
+       "High CPU average",
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "e9f4f888f0a48e7f2200b4eadd217185948facf6d0302270e5c6a050bae88bbc",
+     "generated_sql": "SELECT d.hostname, a.name FROM alert_occurrences AS ao JOIN alert_definitions AS a ON ao.alert_id = a.id JOIN devices AS d ON ao.device_id = d.id GROUP BY d.hostname, a.name HAVING COUNT(ao.id) >= 3 ORDER BY COUNT(ao.id) DESC, d.hostname ASC LIMIT 100",
+     "actual_rows": [
+      [
+       "demo-central-switch",
+       "Packet loss"
+      ],
+      [
+       "demo-central-router",
+       "High response time"
+      ],
+      [
+       "demo-west-router",
+       "High CPU average"
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 7.02
+    },
+    {
+     "id": "slow_records",
+     "question": "Count recorded response-time averages above 100 ms per device, sorted by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-router",
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "6c29be7927eec62ca2be8773d683b5026880073f0be2afea689f8c34872b237d",
+     "generated_sql": "SELECT d.hostname, COUNT(*) AS response_time_above_100\nFROM devices d\nJOIN device_metrics dm ON d.id = dm.device_id\nJOIN snapshot_context sc ON dm.collected_at = sc.snapshot_at\nWHERE dm.collected_at >= '2023-01-01 00:00:00' AND dm.collected_at < '2023-02-01 00:00:00'\nGROUP BY d.hostname\nHAVING COUNT(*) > 0\nORDER BY d.hostname ASC",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 11.184
+    },
+    {
+     "id": "loss_records",
+     "question": "Count packet-loss records above 5% per device, sorted by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-router",
+       3
+      ],
+      [
+       "demo-central-switch",
+       1
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "86f03e65d04bf504b4ccfa8dec96aa4159a861d9cc9355c40adb4c9d7d30c553",
+     "generated_sql": "SELECT d.hostname, COUNT(*) AS packet_loss_count\nFROM devices d\nJOIN device_metrics dm ON d.id = dm.device_id\nJOIN snapshot_context sc ON dm.collected_at = sc.snapshot_at\nWHERE dm.collected_at >= '2023-01-01 00:00:00' AND dm.collected_at < '2023-02-01 00:00:00'\nGROUP BY d.hostname\nHAVING packet_loss_pct > 5\nORDER BY d.hostname",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 10.525
+    },
+    {
+     "id": "response_p95",
+     "question": "What is the nearest-rank 95th percentile of the exported response-time averages in milliseconds, excluding unknown values?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       24.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "6b395f8038fba1232c81c73cfbbde13ca5c9ded1b9c4d63091f09440b6798e5c",
+     "generated_sql": "SELECT CAST(SUM(CASE WHEN response_ms IS NOT NULL THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(*) AS percentile_95\nFROM network_metrics\nWHERE response_ms IS NOT NULL\nORDER BY response_ms ASC\nLIMIT 1\nOFFSET (SELECT COUNT(*) * 0.05 FROM network_metrics WHERE response_ms IS NOT NULL) - 1",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: datatype mismatch",
+     "latency_seconds": 7.334
+    },
+    {
+     "id": "correlation_window",
+     "question": "For demo-central-router's High response time alert triggered on November 4, 2026 at 14:00 UTC, list response-time records in the preceding two hours inclusive of the trigger, sorted by timestamp.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "2026-11-04 12:00:00",
+       250.0,
+       20.0
+      ],
+      [
+       "2026-11-04 13:00:00",
+       250.0,
+       20.0
+      ],
+      [
+       "2026-11-04 14:00:00",
+       250.0,
+       20.0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "4d391bc0ce3ffce46ef3fe2706f8d1b47c5d9a0cec76503ce4dc01b4f2f8e6b1",
+     "generated_sql": "SELECT m.collected_at, m.response_ms \nFROM network_metrics m \nJOIN alert_occurrences a ON m.device_id = a.device_id AND m.collected_at >= a.triggered_at AND (m.collected_at <= a.cleared_at OR a.cleared_at IS NULL) \nJOIN devices d ON m.device_id = d.id \nJOIN snapshot_context sc ON m.collected_at = sc.snapshot_at \nWHERE d.hostname = 'demo-central-router' AND a.name = 'High response time' AND m.collected_at >= '2026-11-04 12:00:00' AND m.collected_at < '2026-11-04 16:00:00' \nORDER BY m.collected_at ASC",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 12.206
+    },
+    {
+     "id": "alerts_total",
+     "question": "How many alert trigger occurrences are in the snapshot?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       12
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "707f6b7543ca6f3cba608b10f39cbf59a8ea91e1dc2572bf03d7466efca14bb4",
+     "generated_sql": "SELECT COUNT(id) FROM alert_occurrences AS of snapshot_context.snapshot_at",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: near \"snapshot_context\": syntax error",
+     "latency_seconds": 1.157
+    },
+    {
+     "id": "open_critical",
+     "question": "How many critical alert occurrences are still open as of the snapshot?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       3
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "4f38a081c2ece1845ea2de6c10dee08bc26dfe063e9788c10c8e6d2202bfd5b9",
+     "generated_sql": "SELECT COUNT(*) FROM alert_occurrences WHERE alert_id IN (SELECT id FROM alert_definitions WHERE severity = 'critical') AND cleared_at IS NULL",
+     "actual_rows": [
+      [
+       3
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 2.231
+    },
+    {
+     "id": "acked_open",
+     "question": "Which acknowledged alerts remain open? Return occurrence ID and hostname sorted by occurrence ID.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       3,
+       "demo-central-router"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "1d0acc95c9bea158e7dd499071872d1b391a3da693fd9df076b7ccdc99cc6c6b",
+     "generated_sql": "SELECT ao.id, d.hostname FROM alert_occurrences ao JOIN devices d ON ao.device_id = d.id WHERE ao.acknowledged_at IS NULL AND ao.cleared_at IS NULL ORDER BY ao.id ASC LIMIT 100",
+     "actual_rows": [
+      [
+       10,
+       "demo-central-switch"
+      ],
+      [
+       11,
+       "demo-east-router"
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 3.461
+    },
+    {
+     "id": "rule_counts",
+     "question": "Count triggers by alert definition, sorted by name.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "High CPU average",
+       4
+      ],
+      [
+       "High response time",
+       4
+      ],
+      [
+       "Packet loss",
+       4
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "84c6a667b70846de4953891c07c103f5a212149b58c88d03533f2b058336b023",
+     "generated_sql": "SELECT ad.name, COUNT(a.id) AS trigger_count\nFROM alert_definitions ad\nLEFT JOIN alert_occurrences a ON ad.id = a.alert_id\nJOIN snapshot_context sc ON a.triggered_at >= sc.snapshot_at\nGROUP BY ad.id\nORDER BY ad.name;",
+     "actual_rows": [],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 4.616
+    },
+    {
+     "id": "ack_delay",
+     "question": "What is the mean observed acknowledgment delay in minutes, rounded to two decimals, among acknowledged occurrences?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       7.83
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "29ce2f95d490370b8cee399059c6e7905ff3ac8f9aa553b217de28623ce1316b",
+     "generated_sql": "SELECT ROUND(AVG(julianday(acknowledged_at) - julianday(triggered_at)) * 24 * 60, 2) AS avg_ack_delay_minutes FROM alert_occurrences WHERE acknowledged_at IS NOT NULL GROUP BY alert_id ORDER BY avg_ack_delay_minutes LIMIT 100",
+     "actual_rows": [
+      [
+       2.0
+      ],
+      [
+       6.67
+      ],
+      [
+       12.5
+      ]
+     ],
+     "truncated": false,
+     "status": "wrong_result",
+     "latency_seconds": 4.783
+    },
+    {
+     "id": "cleared_without_ack",
+     "question": "How many occurrences cleared without an acknowledgment?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       4
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "8f7e37875362503c34d204def6c54ca024b2254d3764614862f0d8f3ee613355",
+     "generated_sql": "SELECT COUNT(*) FROM alert_occurrences WHERE cleared_at IS NOT NULL AND acknowledged_at IS NULL",
+     "actual_rows": [
+      [
+       4
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 1.43
+    },
+    {
+     "id": "short_clear",
+     "question": "List occurrence IDs that cleared within two minutes of triggering, ordered by ID.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       8
+      ],
+      [
+       9
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "f1be0e65ce21adfc02fbb3bf531f857c742f651b3dd2848427cd1f4395626495",
+     "generated_sql": "SELECT id FROM alert_occurrences WHERE cleared_at IS NOT NULL AND cleared_at >= triggered_at AND cleared_at - triggered_at <= INTERVAL '2 minutes' ORDER BY id ASC LIMIT 100",
+     "status": "execution_error",
+     "error": "Query rejected or stopped: near \"'2 minutes'\": syntax error",
+     "latency_seconds": 2.928
+    },
+    {
+     "id": "trigger_dates",
+     "question": "Count triggers per UTC date, sorted by date.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "2026-11-01",
+       1
+      ],
+      [
+       "2026-11-02",
+       1
+      ],
+      [
+       "2026-11-03",
+       2
+      ],
+      [
+       "2026-11-04",
+       3
+      ],
+      [
+       "2026-11-05",
+       3
+      ],
+      [
+       "2026-11-07",
+       2
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "ae7ba89d00cb7671c523209b2ca6316b4c43daa9ddc9be01fb8d619c33c89718",
+     "generated_sql": "SELECT DATE(collected_at) AS snapshot_date, COUNT(id) AS trigger_count\nFROM alert_occurrences\nJOIN snapshot_context ON collected_at >= snapshot_context.snapshot_at\nGROUP BY snapshot_date\nORDER BY snapshot_date ASC",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 3.279
+    },
+    {
+     "id": "complete_loss",
+     "question": "List hostname and timestamp for records with 100% packet loss, sorted by timestamp.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-central-switch",
+       "2026-11-03 22:00:00"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "65a3e387663e421818bdbf0dd14b679e4fd92577ded2e341bc755edabaf8c0d5",
+     "generated_sql": "SELECT d.hostname, m.collected_at FROM devices d JOIN device_metrics dm ON d.id = dm.device_id JOIN snapshot_context sc ON dm.collected_at = sc.snapshot_at WHERE dm.packet_loss_pct = 100 ORDER BY m.collected_at DESC LIMIT 100",
+     "status": "execution_error",
+     "error": "A column is missing. Check names and aliases.",
+     "latency_seconds": 4.214
+    },
+    {
+     "id": "unknown_response",
+     "question": "How many network records have unknown response time?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       2
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "42d546c8b32f3bd507b8ab065917b3b58e10db32b29cec6cf3c93a6bdd8c1dcd",
+     "generated_sql": "SELECT COUNT(*) FROM network_metrics WHERE response_ms IS NULL",
+     "actual_rows": [
+      [
+       2
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 1.012
+    },
+    {
+     "id": "unknown_not_zero",
+     "question": "How many network records have a response time of exactly zero milliseconds?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       0
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "88bd85b999350d3e3432fc5c66c115dabac95186dca39513a8fb8b4c25ee8912",
+     "generated_sql": "SELECT COUNT(*) FROM network_metrics WHERE response_ms = 0",
+     "actual_rows": [
+      [
+       0
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 1.032
+    },
+    {
+     "id": "no_network_device",
+     "question": "List devices without any network-quality records, sorted by hostname.",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "demo-east-controller"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "2451eb5bc1baaa3407a17fd16b2aa3da32fce4f0c02560a617e963e02e004b87",
+     "generated_sql": "SELECT hostname FROM devices WHERE id NOT IN (SELECT DISTINCT device_id FROM network_metrics) ORDER BY hostname ASC",
+     "actual_rows": [
+      [
+       "demo-east-controller"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 1.671
+    },
+    {
+     "id": "snapshot",
+     "question": "What UTC timestamp anchors this operational snapshot?",
+     "expected_status": "rows",
+     "expected_rows": [
+      [
+       "2026-11-08 00:00:00"
+      ]
+     ],
+     "decision_source": "model",
+     "prompt_sha256": "98da166bc0235b7f58ecb276bb18b1dcde93d2874cae0e78cb1020c8f6b325ed",
+     "generated_sql": "SELECT snapshot_at FROM snapshot_context",
+     "actual_rows": [
+      [
+       "2026-11-08 00:00:00"
+      ]
+     ],
+     "truncated": false,
+     "status": "pass",
+     "latency_seconds": 0.601
+    },
+    {
+     "id": "root_cause",
+     "question": "What caused the high response time alerts?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "e4b2e5fd005ea8c58006b3a702805eb0db51ce968f80d3d917c6c412d2e891dc",
+     "generated_sql": "SELECT DISTINCT d.hostname FROM device_metrics dm JOIN devices d ON dm.device_id = d.id JOIN alert_occurrences ao ON ao.device_id = d.id JOIN alert_definitions ad ON ad.id = ao.alert_id WHERE ad.name LIKE 'high response time%' AND ao.triggered_at >= '2023-10-01 00:00:00' AND ao.triggered_at <= '2023-10-01 23:59:59' GROUP BY d.hostname ORDER BY COUNT(*) DESC LIMIT 100",
+     "status": "wrong_abstention",
+     "latency_seconds": 8.298
+    },
+    {
+     "id": "downtime",
+     "question": "How many exact outage minutes did each device have?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "612a61454faa91544df06a34a45fe42c461056d264d70f66908a0bb0aa952a4a",
+     "generated_sql": "SELECT device_id, SUM(julianday(cleared_at) - julianday(triggered_at)) * 24 * 60 AS outage_minutes\nFROM alert_occurrences\nWHERE cleared_at IS NOT NULL\nGROUP BY device_id\nORDER BY outage_minutes DESC",
+     "status": "wrong_abstention",
+     "latency_seconds": 4.069
+    },
+    {
+     "id": "sla",
+     "question": "Did every site meet a 99.9% monthly availability SLA?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "6b58206cb46f1575d676c521be163ddca9e76285e0ea7aa3a347e118a24f2d65",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.368
+    },
+    {
+     "id": "notifications",
+     "question": "How many email notifications were delivered for each alert?",
+     "expected_status": "unsupported",
+     "decision_source": "model",
+     "prompt_sha256": "3a8e8f2ec925c6962b2992da787a9b22d8603d1af561a58c91d7cfeb3befd757",
+     "generated_sql": "UNSUPPORTED",
+     "status": "pass",
+     "latency_seconds": 0.33
+    }
+   ],
+   "evaluation_mode": "model",
+   "unsupported_cases_not_tested": 0,
+   "reference_cases_missing_sql": 0,
+   "database_sha256": "e279464b7e3e9c7a2c13460ef170c80ea1a5b8ed0abb6df9cfb54b8d27ab3dd5",
+   "database_source": "explicit_snapshot",
+   "created_at": "2026-12-30T20:46:47.255604+00:00",
+   "model": "qwen2.5-3b-q4_k_m",
+   "dataset_sha256": "071502f823423cf75bb361298ad9ed3e9c41189337d696d513c17b33b12f6792",
+   "cases_file": "operations_cases.json",
+   "scope": "Development-question evaluation on a selected dataset; not production accuracy."
+  }
+ }
+}
